@@ -1100,96 +1100,99 @@ do_setup
 
 	}
 	service_name_buffer = static_cast<char *>(malloc(service_name_length + 2));
-	memcpy(service_name_buffer, service_name, service_name_length);
-	if (service_name_buffer[service_name_length - 1] != '.')
-	{
-		service_name_buffer[service_name_length++] = '.';
-	}
-	service_name_buffer[service_name_length] = 0;
-	std::cout << "Service mDNS: " << service_name_buffer << ":" << service_port << std::endl;
-	std::cout << "Hostname: " << hostname << std::endl;
-	buffer = malloc(capacity);
-	mDNS::string_t service_string = make_mdns_string(service_name_buffer);
-	mDNS::string_t hostname_string = make_mdns_string(hostname);
-	// Build the service instance "<hostname>.<_service-name>._tcp.local." string
-	std::string    service_instance_buffer(mdns_string_to_std_string(hostname_string));
+    if (nullptr != service_name_buffer)
+    {
+        memcpy(service_name_buffer, service_name, service_name_length);
+        if (service_name_buffer[service_name_length - 1] != '.')
+        {
+            service_name_buffer[service_name_length++] = '.';
+        }
+        service_name_buffer[service_name_length] = 0;
+        std::cout << "Service mDNS: " << service_name_buffer << ":" << service_port << std::endl;
+        std::cout << "Hostname: " << hostname << std::endl;
+        buffer = malloc(capacity);
+        mDNS::string_t service_string = make_mdns_string(service_name_buffer);
+        mDNS::string_t hostname_string = make_mdns_string(hostname);
+        // Build the service instance "<hostname>.<_service-name>._tcp.local." string
+        std::string    service_instance_buffer(mdns_string_to_std_string(hostname_string));
 
-	service_instance_buffer += ".";
-	service_instance_buffer += service_string.str;
-	mDNS::string_t service_instance_string = make_mdns_string(service_instance_buffer.c_str());
-	// Build the "<hostname>.local." string
-	std::string    qualified_hostname_buffer(mdns_string_to_std_string(hostname_string));
+        service_instance_buffer += ".";
+        service_instance_buffer += service_string.str;
+        mDNS::string_t service_instance_string = make_mdns_string(service_instance_buffer.c_str());
+        // Build the "<hostname>.local." string
+        std::string    qualified_hostname_buffer(mdns_string_to_std_string(hostname_string));
 
-	qualified_hostname_buffer += ".local.";
-	mDNS::string_t hostname_qualified_string = make_mdns_string(qualified_hostname_buffer.c_str());
+        qualified_hostname_buffer += ".local.";
+        mDNS::string_t hostname_qualified_string = make_mdns_string(qualified_hostname_buffer.c_str());
 
-	service.service = make_mdns_string(service_string);
-	service.hostname = make_mdns_string(hostname_string);
-	service.service_instance = make_mdns_string(service_instance_string);
-	service.hostname_qualified = make_mdns_string(hostname_qualified_string);
-	service.address_ipv4 = service_address_ipv4;
-	service.address_ipv6 = service_address_ipv6;
-	service.port = service_port;
-	release_mdns_string(service_string);
-	release_mdns_string(hostname_string);
-	release_mdns_string(service_instance_string);
-	release_mdns_string(hostname_qualified_string);
+        service.service = make_mdns_string(service_string);
+        service.hostname = make_mdns_string(hostname_string);
+        service.service_instance = make_mdns_string(service_instance_string);
+        service.hostname_qualified = make_mdns_string(hostname_qualified_string);
+        service.address_ipv4 = service_address_ipv4;
+        service.address_ipv6 = service_address_ipv6;
+        service.port = service_port;
+        release_mdns_string(service_string);
+        release_mdns_string(hostname_string);
+        release_mdns_string(service_instance_string);
+        release_mdns_string(hostname_qualified_string);
 
-	// Setup our mDNS records
+        // Setup our mDNS records
 
-	// PTR record reverse mapping "<_service-name>._tcp.local." to
-	// "<hostname>.<_service-name>._tcp.local."
-	service.record_ptr.name = make_mdns_string(service.service);
-	service.record_ptr.type = mDNS::kRecordTypePTR;
-	service.record_ptr.data.ptr.name = make_mdns_string(service.service_instance);
-	// SRV record mapping "<hostname>.<_service-name>._tcp.local." to
-	// "<hostname>.local." with port. Set weight & priority to 0.
-	service.record_srv.name = make_mdns_string(service.service_instance);
-	service.record_srv.type = mDNS::kRecordTypeSRV;
-	service.record_srv.data.srv.name = make_mdns_string(service.hostname_qualified);
-	service.record_srv.data.srv.port = service.port;
-	service.record_srv.data.srv.priority = 0;
-	service.record_srv.data.srv.weight = 0;	
-	// A/AAAA records mapping "<hostname>.local." to IPv4/IPv6 addresses
-	service.record_a.name = make_mdns_string(service.hostname_qualified);
-	service.record_a.type = mDNS::kRecordTypeA;
-	service.record_a.data.a.addr = service.address_ipv4;
-	service.record_aaaa.name = make_mdns_string(service.hostname_qualified);
-	service.record_aaaa.type = mDNS::kRecordTypeAAAA;
-	service.record_aaaa.data.aaaa.addr = service.address_ipv6;
-	// Add two test TXT records for our service instance name, will be coalesced into
-	// one record with both key-value pair strings by the library
-	service.txt_record[0].name = make_mdns_string(service.service_instance);
-	service.txt_record[0].type = mDNS::kRecordTypeTXT;
-	service.txt_record[0].data.txt.key = MAKE_MDNS_STRING_C("test");
-	service.txt_record[0].data.txt.value = MAKE_MDNS_STRING_C("1");
-	service.txt_record[1].name = make_mdns_string(service.service_instance);
-	service.txt_record[1].type = mDNS::kRecordTypeTXT;
-	service.txt_record[1].data.txt.key = MAKE_MDNS_STRING_C("other");
-	service.txt_record[1].data.txt.value = MAKE_MDNS_STRING_C("value");
-	// Send an announcement on startup of service
-	mDNS::record_t additional[kNumTxtRecords + 3];
-	size_t         additional_count = 0;
+        // PTR record reverse mapping "<_service-name>._tcp.local." to
+        // "<hostname>.<_service-name>._tcp.local."
+        service.record_ptr.name = make_mdns_string(service.service);
+        service.record_ptr.type = mDNS::kRecordTypePTR;
+        service.record_ptr.data.ptr.name = make_mdns_string(service.service_instance);
+        // SRV record mapping "<hostname>.<_service-name>._tcp.local." to
+        // "<hostname>.local." with port. Set weight & priority to 0.
+        service.record_srv.name = make_mdns_string(service.service_instance);
+        service.record_srv.type = mDNS::kRecordTypeSRV;
+        service.record_srv.data.srv.name = make_mdns_string(service.hostname_qualified);
+        service.record_srv.data.srv.port = service.port;
+        service.record_srv.data.srv.priority = 0;
+        service.record_srv.data.srv.weight = 0;
+        // A/AAAA records mapping "<hostname>.local." to IPv4/IPv6 addresses
+        service.record_a.name = make_mdns_string(service.hostname_qualified);
+        service.record_a.type = mDNS::kRecordTypeA;
+        service.record_a.data.a.addr = service.address_ipv4;
+        service.record_aaaa.name = make_mdns_string(service.hostname_qualified);
+        service.record_aaaa.type = mDNS::kRecordTypeAAAA;
+        service.record_aaaa.data.aaaa.addr = service.address_ipv6;
+        // Add two test TXT records for our service instance name, will be coalesced into
+        // one record with both key-value pair strings by the library
+        service.txt_record[0].name = make_mdns_string(service.service_instance);
+        service.txt_record[0].type = mDNS::kRecordTypeTXT;
+        service.txt_record[0].data.txt.key = MAKE_MDNS_STRING_C("test");
+        service.txt_record[0].data.txt.value = MAKE_MDNS_STRING_C("1");
+        service.txt_record[1].name = make_mdns_string(service.service_instance);
+        service.txt_record[1].type = mDNS::kRecordTypeTXT;
+        service.txt_record[1].data.txt.key = MAKE_MDNS_STRING_C("other");
+        service.txt_record[1].data.txt.value = MAKE_MDNS_STRING_C("value");
+        // Send an announcement on startup of service
+        mDNS::record_t additional[kNumTxtRecords + 3];
+        size_t         additional_count = 0;
 
-    memset(&additional, 0, sizeof(additional));
-	additional[additional_count++] = service.record_srv;
-	if (AF_INET == service.address_ipv4.sin_family)
-	{
-		additional[additional_count++] = service.record_a;
-	}
-	if (AF_INET6 == service.address_ipv6.sin6_family)
-	{
-		additional[additional_count++] = service.record_aaaa;
-	}
-	for (size_t ii = 0; ii < kNumTxtRecords; ++ii)
-	{
-		additional[additional_count++] = service.txt_record[ii];
-	} 
-	for (int isock = 0; isock < num_sockets; ++isock)
-	{
-		mDNS::announce_multicast(sockets[isock], buffer, capacity, service.record_ptr, nullptr, 0, additional,
-										 additional_count);
-	}
+        memset(&additional, 0, sizeof(additional));
+        additional[additional_count++] = service.record_srv;
+        if (AF_INET == service.address_ipv4.sin_family)
+        {
+            additional[additional_count++] = service.record_a;
+        }
+        if (AF_INET6 == service.address_ipv6.sin6_family)
+        {
+            additional[additional_count++] = service.record_aaaa;
+        }
+        for (size_t ii = 0; ii < kNumTxtRecords; ++ii)
+        {
+            additional[additional_count++] = service.txt_record[ii];
+        }
+        for (int isock = 0; isock < num_sockets; ++isock)
+        {
+            mDNS::announce_multicast(sockets[isock], buffer, capacity, service.record_ptr, nullptr, 0, additional,
+                                             additional_count);
+        }
+    }
 	return true;
 }
 

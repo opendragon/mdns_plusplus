@@ -13,6 +13,7 @@ local.properties
 .loadpath
 .ninja*
 build.ninja
+compile_commands.json
 
 # Generated version
 version.cpp
