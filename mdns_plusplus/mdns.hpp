@@ -1581,7 +1581,6 @@ mdns_multicast_send
 	auto                    saddr(reinterpret_cast<struct sockaddr *>(&addr_storage));
 	socklen_t               saddrlen(sizeof(addr_storage));
 
-    std::cerr << "mDNS sock " << sock << " size " << size << "\n";//!!!
 	if (0 != getsockname(sock, saddr, &saddrlen))
 	{
 #if defined(mdns_plusplus_LogActivity)
