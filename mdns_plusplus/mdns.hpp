@@ -109,120 +109,284 @@ namespace mDNS
 	typedef uint16_t count_t_;
 
 	typedef bool (* record_callback_fn)
-		(const int               sock,
-		 const struct sockaddr & from,
-		 const size_t            addrlen,
-		 const entry_type_t      entry,
-		 const uint16_t          query_id,
-		 const rtype_t_          rtype,
-		 const rclass_t_         rclass,
-		 const ttl_t_            ttl,
-		 const void *            data,
-		 const size_t            size,
-		 const size_t            name_offset,
-		 const size_t            name_length,
-		 const size_t            record_offset,
-		 const size_t            record_length,
-		 void *                  user_data);
+		(const int                  sock,
+		 const struct sockaddr &    from,
+		 const size_t               addrlen,
+		 const entry_type_t         entry,
+		 const uint16_t             query_id,
+		 const rtype_t_             rtype,
+		 const rclass_t_            rclass,
+		 const ttl_t_               ttl,
+		 const void *               data,
+		 const size_t               size,
+		 const size_t               name_offset,
+		 const size_t               name_length,
+		 const size_t               record_offset,
+		 const size_t               record_length,
+		 void *                     user_data);
 
-	#if defined(_WIN32)
+# if defined(_WIN32)
 	typedef int size_t_;
 	typedef int ssize_t_;
-	#else /* not defined(_WIN32) */
+# else /* not defined(_WIN32) */
 	typedef size_t  size_t_;
 	typedef ssize_t ssize_t_;
-	#endif /* not defined(_WIN32) */
+# endif /* not defined(_WIN32) */
 
 	struct string_t
 	{
-		const char * str;
-		size_t       length;
+		char *  str;
+		size_t  length;
 
-        inline void init
+        inline
+        string_t
+            (const string_t &&  other) :
+                str(std::move(other.str)), length(std::move(other.length))
+        {
+        }
+
+        inline
+        string_t
+            (void)
+        {
+            init();
+        }
+
+        inline string_t &
+        copy
+            (const string_t &   other)
+        {
+            str = strndup(other.str, other.length);
+            length = other.length;
+            str[length] = 0;
+            return *this;
+        }
+
+        inline void
+        init
             (void)
         {
             str = nullptr;
             length = 0;
         }
 
+        string_t &
+        operator=
+            (const string_t &&  other)
+        {
+            if (this != &other)
+            {
+                str = std::move(other.str);
+                length = std::move(other.length);
+            }
+            return  *this;
+        }
+
     };
 
 	struct string_pair_t
 	{
-		size_t offset;
-		size_t length;
-		bool   ref;
+		size_t  offset;
+		size_t  length;
+		bool    ref;
 	};
 
 	struct string_table_t
 	{
-		size_t offset[16];
-		size_t count;
-		size_t next;
+		size_t  offset[16];
+		size_t  count;
+		size_t  next;
 	};
 
 	struct record_srv_t
 	{
-		uint16_t priority;
-		uint16_t weight;
-		uint16_t port;
-		string_t name;
+		uint16_t    priority;
+		uint16_t    weight;
+		uint16_t    port;
+		string_t    name;
+
+        inline record_srv_t &
+        copy
+            (const record_srv_t & other)
+        {
+            name.copy(other.name);
+            priority = other.priority;
+            weight = other.weight;
+            port = other.port;
+            return *this;
+        }
+
 	};
 
 	struct record_ptr_t
 	{
-		string_t name;
+		string_t    name;
+
+        inline record_ptr_t &
+        copy
+            (const record_ptr_t & other)
+        {
+            name.copy(other.name);
+            return *this;
+        }
+
 	};
 
 	struct record_a_t
 	{
-		struct sockaddr_in addr;
+		struct sockaddr_in  addr;
+
+        inline record_a_t &
+        copy
+            (const record_a_t & other)
+        {
+            memcpy(&addr, &other.addr, sizeof(addr));
+            return *this;
+        }
+
 	};
 
 	struct record_aaaa_t
 	{
 		struct sockaddr_in6 addr;
+
+        inline record_aaaa_t &
+        copy
+            (const record_aaaa_t & other)
+        {
+            memcpy(&addr, &other.addr, sizeof(addr));
+            return *this;
+        }
+
 	};
 
 	struct record_txt_t
 	{
-		string_t key;
-		string_t value;
+		string_t    key;
+		string_t    value;
+
+        inline record_txt_t &
+        copy
+            (const record_txt_t &   other)
+        {
+            key.copy(other.key);
+            value.copy(other.value);
+            return *this;
+        }
+
+        inline record_txt_t &
+        init
+            (void)
+        {
+            key.init();
+            value.init();
+            return *this;
+        }
+
 	};
+
+    union mdns_record_data
+    {
+        record_ptr_t    ptr;
+        record_srv_t    srv;
+        record_a_t      a;
+        record_aaaa_t   aaaa;
+        record_txt_t    txt;
+
+        inline
+        mdns_record_data
+            (void)
+        {
+            init();
+        }
+
+        mdns_record_data &
+        init
+            (void)
+        {
+            memset(reinterpret_cast<void *>(this), 0, sizeof(*this));
+            return *this;
+        }
+
+    };
 
 	struct record_t
 	{
-		string_t      name;
-		record_type_t type;
-		union mdns_record_data
-		{
-			record_ptr_t  ptr;
-			record_srv_t  srv;
-			record_a_t    a;
-			record_aaaa_t aaaa;
-			record_txt_t  txt;
-		} data;
-		rclass_t_ rclass;
-		ttl_t_    ttl;
+		string_t            name;
+		record_type_t       type;
+        mdns_record_data    data;
+		rclass_t_           rclass;
+		ttl_t_              ttl;
 
-        inline void init
+        inline
+        record_t
+            (void)
+        {
+            init();
+        }
+
+        inline record_t &
+        copy
+            (const record_t &   other)
+        {
+            data.init();
+            name.copy(other.name);
+            type = other.type;
+            rclass = other.rclass;
+            ttl = other.ttl;
+            switch (type)
+            {
+                case kRecordTypeA :
+                    data.a.copy(other.data.a);
+                    break;
+
+                case kRecordTypePTR :
+                    data.ptr.copy(other.data.ptr);
+                    break;
+
+                case kRecordTypeTXT :
+                    data.txt.copy(other.data.txt);
+                    break;
+
+                case kRecordTypeAAAA :
+                    data.aaaa.copy(other.data.aaaa);
+                    break;
+
+                case kRecordTypeSRV :
+                    data.srv.copy(other.data.srv);
+                    break;
+
+                default :
+                    break;
+
+            }
+            return *this;
+        }
+
+        inline void
+        init
             (void)
         {
             name.init();
             type = kRecordTypeIgnore;
-            memset(&data, 0, sizeof(data));
+            data.init();
             rclass = ttl = 0;
         }
+
+        record_t &
+        operator=
+            (const record_t &  other) = delete;
+
 	};
 
 	struct header_t
 	{
-		uint16_t query_id;
-		uint16_t flags;
-		count_t_ questions;
-		count_t_ answer_rrs;
-		count_t_ authority_rrs;
-		count_t_ additional_rrs;
+		uint16_t    query_id;
+		uint16_t    flags;
+		count_t_    questions;
+		count_t_    answer_rrs;
+		count_t_    authority_rrs;
+		count_t_    additional_rrs;
 	};
 
 	// mDNS/DNS-SD public API
@@ -307,13 +471,13 @@ namespace mDNS
 	//! used query ID, or <0 if error.
 	static int
 	query_send
-		(const int           sock,
-		 const record_type_t type,
-		 const char *        name,
-		 const size_t        length,
-		 void *              buffer,
-		 const size_t        capacity,
-		 const uint16_t      query_id);
+		(const int              sock,
+		 const record_type_t    type,
+		 const char *           name,
+		 const size_t           length,
+		 void *                 buffer,
+		 const size_t           capacity,
+		 const uint16_t         query_id);
 
 	//! Receive unicast responses to a mDNS query sent with mDNS::discovery_recv, optionally filtering
 	//! out any responses not matching the given query ID. Set the query ID to 0 to parse all responses,
@@ -336,20 +500,20 @@ namespace mDNS
 	//! received. Returns true if success, or false if error.
 	static bool
 	query_answer_unicast
-		(const int           sock,
-		 const void *        address,
-		 const size_t        address_size,
-		 void *              buffer,
-		 const size_t        capacity,
-		 const uint16_t      query_id,
-		 const record_type_t record_type,
-		 const char *        name,
-		 const size_t        name_length,
-		 const record_t &    answer,
-		 const record_t *    authority,
-		 const size_t        authority_count,
-		 const record_t *    additional,
-		 const size_t        additional_count);
+		(const int              sock,
+		 const void *           address,
+		 const size_t           address_size,
+		 void *                 buffer,
+		 const size_t           capacity,
+		 const uint16_t         query_id,
+		 const record_type_t    record_type,
+		 const char *           name,
+		 const size_t           name_length,
+		 const record_t &       answer,
+		 const record_t *       authority,
+		 const size_t           authority_count,
+		 const record_t *       additional,
+		 const size_t           additional_count);
 
 	//! Send a variable multicast mDNS query answer to any question with variable number of records. Use
 	//! the top bit of the query class field (MDNS_UNICAST_RESPONSE) in the query received to determine
@@ -357,81 +521,81 @@ namespace mDNS
 	//! aligned. Returns true if success, or false if error.
 	static bool
 	query_answer_multicast
-		(const int        sock,
-		 void *           buffer,
-		 const size_t     capacity,
-		 const record_t & answer,
-		 const record_t * authority,
-		 const size_t     authority_count,
-		 const record_t * additional,
-		 const size_t     additional_count);
+		(const int          sock,
+		 void *             buffer,
+		 const size_t       capacity,
+		 const record_t &   answer,
+		 const record_t *   authority,
+		 const size_t       authority_count,
+		 const record_t *   additional,
+		 const size_t       additional_count);
 
 	//! Send a variable multicast mDNS announcement (as an unsolicited answer) with variable number of
 	//! records. Buffer must be 32 bit aligned. Returns 0 if success, or <0 if error. Use this on service
 	//! startup to announce your instance to the local network.
 	static bool
 	announce_multicast
-		(const int        sock,
-		 void *           buffer,
-		 const size_t     capacity,
-		 const record_t & answer,
-		 const record_t * authority,
-		 const size_t     authority_count,
-		 const record_t * additional,
-		 const size_t     additional_count);
+		(const int          sock,
+		 void *             buffer,
+		 const size_t       capacity,
+		 const record_t &   answer,
+		 const record_t *   authority,
+		 const size_t       authority_count,
+		 const record_t *   additional,
+		 const size_t       additional_count);
 
 	//! Send a variable multicast mDNS announcement. Use this on service end for removing the resource
 	//! from the local network. The records must be identical to the according announcement.
 	static bool
 	goodbye_multicast
-		(const int        sock,
-		 void *           buffer,
-		 const size_t     capacity,
-		 const record_t & answer,
-		 const record_t * authority,
-		 const size_t     authority_count,
-		 const record_t * additional,
-		 const size_t     additional_count);
+		(const int          sock,
+		 void *             buffer,
+		 const size_t       capacity,
+		 const record_t &   answer,
+		 const record_t *   authority,
+		 const size_t       authority_count,
+		 const record_t *   additional,
+		 const size_t       additional_count);
 
 	// Parse records functions
 
 	//! Parse a PTR record, returns the name in the record
 	static string_t
 	record_parse_ptr
-		(const void * buffer,
-		 const size_t size,
-		 const size_t offset,
-		 const size_t length,
-		 char *       strbuffer,
-		 const size_t capacity);
+		(const void *   buffer,
+		 const size_t   size,
+		 const size_t   offset,
+		 const size_t   length,
+		 char *         strbuffer,
+		 const size_t   capacity);
 
 	//! Parse a SRV record, returns the priority, weight, port and name in the record
 	static record_srv_t
 	record_parse_srv
-		(const void * buffer,
-		 const size_t size,
-		 const size_t offset,
-		 const size_t length,
-		 char *       strbuffer,
-		 const size_t capacity);
+		(const void *   buffer,
+		 const size_t   size,
+		 const size_t   offset,
+		 const size_t   length,
+		 char *         strbuffer,
+		 const size_t   capacity);
 
 	//! Parse an A record, returns the IPv4 address in the record
 	static void
 	record_parse_a
-		(const void *         buffer,
-		 const size_t         size,
-		 const size_t         offset,
-		 const size_t         length,
-		 struct sockaddr_in & addr);
+		(const void *           buffer,
+		 const size_t           size,
+		 const size_t           offset,
+		 const size_t           length,
+		 struct sockaddr_in &   addr);
 
 	//! Parse an AAAA record, returns the IPv6 address in the record
 	static void
 	record_parse_aaaa
-		(const void *          buffer,
-		 const size_t          size,
-		 const size_t          offset,
-		 const size_t          length,
-		 struct sockaddr_in6 & addr);
+		(const void *           buffer,
+		 const size_t           size,
+		 const size_t           offset,
+		 const size_t           length,
+		 struct sockaddr_in6 &  addr);
 
 	//! Parse a TXT record, returns the number of key=value records parsed and stores the key-value
 	//! pairs in the supplied buffer
@@ -451,50 +615,50 @@ namespace mDNS
 
 		static string_t
 		string_extract
-			(const void * buffer,
-			 const size_t size,
-			 size_t &     offset,
-			 char *       str,
-			 const size_t capacity);
+			(const void *   buffer,
+			 const size_t   size,
+			 size_t &       offset,
+			 char *         str,
+			 const size_t   capacity);
 
 		static bool
 		string_skip
-			(const void * buffer,
-			 const size_t size,
-			 size_t &     offset);
+			(const void *   buffer,
+			 const size_t   size,
+			 size_t &       offset);
 
 		static size_t
 		string_find
-			(const char * str,
-			 const size_t length,
-			 const char   cc,
-			 const size_t offset);
+			(const char *   str,
+			 const size_t   length,
+			 const char     cc,
+			 const size_t   offset);
 
 		static bool
 		string_equal
-			(const void * buffer_lhs,
-			 const size_t size_lhs,
-			 size_t &     ofs_lhs,
-			 const void * buffer_rhs,
-			 const size_t size_rhs,
-			 size_t &     ofs_rhs);
+			(const void *   buffer_lhs,
+			 const size_t   size_lhs,
+			 size_t &       ofs_lhs,
+			 const void *   buffer_rhs,
+			 const size_t   size_rhs,
+			 size_t &       ofs_rhs);
 
 		static void *
 		string_make
-			(const void *     buffer,
-			 const size_t     capacity,
-			 void *           data,
-			 const char *     name,
-			 const size_t     length,
-			 string_table_t & string_table);
+			(const void *       buffer,
+			 const size_t       capacity,
+			 void *             data,
+			 const char *       name,
+			 const size_t       length,
+			 string_table_t &   string_table);
 
 		static void *
 		string_make
-			(const void * buffer,
-			 const size_t capacity,
-			 void *       data,
-			 const char * name,
-			 const size_t length);
+			(const void *   buffer,
+			 const size_t   capacity,
+			 void *         data,
+			 const char *   name,
+			 const size_t   length);
 
 		static size_t
 		string_table_find
@@ -520,7 +684,7 @@ make_mdns_string
 
     if ((nullptr != inString) && (0 < inLength))
     {
-        result.str = strdup(inString);
+        result.str = strndup(inString, inLength);
         result.length = inLength;
     }
     else
@@ -534,7 +698,7 @@ static mDNS::string_t
 make_mdns_string
 	(const char * inString)
 {
-	mDNS::string_t result;
+	mDNS::string_t  result;
 
     if (nullptr == inString)
     {
@@ -552,9 +716,9 @@ static mDNS::string_t
 make_mdns_string
 	(const mDNS::string_t & inString)
 {
-	mDNS::string_t result;
+	mDNS::string_t  result;
 
-	result.str = strdup(inString.str);
+	result.str = strndup(inString.str, inString.length);
 	result.length = inString.length;
 	return result;
 }
@@ -571,7 +735,7 @@ mdns_string_to_std_string
 
 static void
 release_mdns_string
-	(mDNS::string_t & inString)
+	(mDNS::string_t &   inString)
 {
 	delete inString.str;
     inString.init();
@@ -581,9 +745,9 @@ release_mdns_string
 
 static uint16_t
 mdns_ntohs
-	(const void * data)
+	(const void *   data)
 {
-	uint16_t aligned;
+	uint16_t    aligned;
 
 	memcpy(&aligned, data, sizeof(aligned));
 	return ntohs(aligned);
@@ -591,9 +755,9 @@ mdns_ntohs
 
 static uint32_t
 mdns_ntohl
-	(const void * data)
+	(const void *   data)
 {
-	uint32_t aligned;
+	uint32_t    aligned;
 
 	memcpy(&aligned, data, sizeof(aligned));
 	return ntohl(aligned);
@@ -604,7 +768,7 @@ mdns_htons
 	(void *         data,
 	 const uint16_t val)
 {
-	uint16_t work_val = htons(val);
+	uint16_t    work_val(htons(val));
 
 	memcpy(data, &work_val, sizeof(work_val));
 	return MDNS_POINTER_OFFSET(data, sizeof(work_val));
@@ -615,7 +779,7 @@ mdns_htonl
 	(void *         data,
 	 const uint32_t val)
 {
-	uint32_t work_val = htonl(val);
+	uint32_t    work_val(htonl(val));
 
 	memcpy(data, &work_val, sizeof(work_val));
 	return MDNS_POINTER_OFFSET(data, sizeof(work_val));
@@ -628,7 +792,7 @@ mDNS::socket_open_ipv4
 #if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_open_ipv4 enter\n";
 #endif /* defined(mdns_plusplus_LogActivity) */
-    int sock = static_cast<int>(socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
+    auto    sock(static_cast<int>(socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)));
 
     if (0 <= sock)
     {
@@ -658,9 +822,9 @@ mDNS::socket_setup_ipv4
 #if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_setup_ipv4 enter\n";
 #endif /* defined(mdns_plusplus_LogActivity) */
-	unsigned char  ttl = 1;
-	unsigned char  loopback = 1;
-	unsigned int   reuseaddr = 1;
+	unsigned char  ttl(1);
+	unsigned char  loopback(1);
+	unsigned int   reuseaddr(1);
 	struct ip_mreq req;
 
 	if (0 != setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char *>(&reuseaddr), sizeof(reuseaddr)))
@@ -732,11 +896,11 @@ mDNS::socket_setup_ipv4
 
 	}
 #if defined(_WIN32)
-	unsigned long param = 1;
+	unsigned long param(1);
 
 	ioctlsocket(sock, FIONBIO, &param);
 #else /* not defined(_WIN32) */
-	const int flags = fcntl(sock, F_GETFL, 0);
+	const int flags(fcntl(sock, F_GETFL, 0));
 
 	fcntl(sock, F_SETFL, flags | O_NONBLOCK);
 #endif /* not defined(_WIN32) */
@@ -753,7 +917,7 @@ mDNS::socket_open_ipv6
 #if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_open_ipv6 enter\n";
 #endif /* defined(mdns_plusplus_LogActivity) */
-	int sock = static_cast<int>(socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP));
+	auto    sock(static_cast<int>(socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)));
 
 	if (sock >= 0)
 	{
@@ -783,9 +947,9 @@ mDNS::socket_setup_ipv6
 #if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_setup_ipv6 enter\n";
 #endif /* defined(mdns_plusplus_LogActivity) */
-	int              hops = 1;
-	unsigned int     loopback = 1;
-	unsigned int     reuseaddr = 1;
+	int              hops(1);
+	unsigned int     loopback(1);
+	unsigned int     reuseaddr(1);
 	struct ipv6_mreq req;
 
 	if (0 != setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char *>(&reuseaddr), sizeof(reuseaddr)))
@@ -837,7 +1001,7 @@ mDNS::socket_setup_ipv6
 	struct sockaddr_in6 sock_addr;
 
 	memcpy(&sock_addr, &saddr, sizeof(sock_addr));
-	unsigned int ifindex = 0;
+	unsigned int ifindex(0);
 
 	if (0 != setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_IF, reinterpret_cast<const char *>(&ifindex), sizeof(ifindex)))
     {
@@ -859,11 +1023,11 @@ mDNS::socket_setup_ipv6
 
 	}
 #if defined(_WIN32)
-	unsigned long param = 1;
+	unsigned long param(1);
 
 	ioctlsocket(sock, FIONBIO, &param);
 #else /* not defined(_WIN32) */
-	const int flags = fcntl(sock, F_GETFL, 0);
+	const int flags(fcntl(sock, F_GETFL, 0));
 
 	fcntl(sock, F_SETFL, flags | O_NONBLOCK);
 #endif /* not defined(_WIN32) */
@@ -900,8 +1064,8 @@ mdns_get_next_substring
 	 const size_t size,
 	 const size_t offset)
 {
-	size_t              work_offset = offset;
-	const uint8_t *     buffer = reinterpret_cast<const uint8_t *>(rawdata);
+	size_t              work_offset(offset);
+	auto                buffer(reinterpret_cast<const uint8_t *>(rawdata));
 	mDNS::string_pair_t pair = { MDNS_INVALID_POS, 0, false };
 
 	if (work_offset >= size)
@@ -915,7 +1079,7 @@ mdns_get_next_substring
 		return pair;
 
 	}
-	int recursion = 0;
+	int recursion(0);
 
 	while (mdns_is_string_ref(buffer[work_offset]))
 	{
@@ -937,7 +1101,7 @@ mdns_get_next_substring
 
 		}
 	}
-	size_t length = static_cast<size_t>(buffer[work_offset++]);
+	auto    length(static_cast<size_t>(buffer[work_offset++]));
 
 	if (size < (work_offset + length))
 	{
@@ -955,9 +1119,9 @@ mDNSP::string_skip
 	 const size_t size,
 	 size_t &     offset)
 {
-	size_t              cur = offset;
+	size_t              cur(offset);
 	mDNS::string_pair_t substr;
-	unsigned int        counter = 0;
+	unsigned int        counter(0);
 
 	do
 	{
@@ -989,12 +1153,12 @@ mDNSP::string_equal
 	 const size_t size_rhs,
 	 size_t &     ofs_rhs)
 {
-	size_t              lhs_cur = ofs_lhs;
-	size_t              rhs_cur = ofs_rhs;
-	size_t              lhs_end = MDNS_INVALID_POS;
-	size_t              rhs_end = MDNS_INVALID_POS;
+	size_t              lhs_cur(ofs_lhs);
+	size_t              rhs_cur(ofs_rhs);
+	size_t              lhs_end(MDNS_INVALID_POS);
+	size_t              rhs_end(MDNS_INVALID_POS);
 	mDNS::string_pair_t lhs_substr;
-	unsigned int        counter = 0;
+	unsigned int        counter(0);
 
 	do
 	{
@@ -1053,14 +1217,14 @@ mDNSP::string_extract
 	 char *       str,
 	 const size_t capacity)
 {
-	size_t              cur = offset;
-	size_t              end = MDNS_INVALID_POS;
+	size_t              cur(offset);
+	size_t              end(MDNS_INVALID_POS);
 	mDNS::string_pair_t substr;
-	char *              dst = str;
-	unsigned int        counter = 0;
-	size_t              remain = capacity;
+	char *              dst(str);
+	unsigned int        counter(0);
+	size_t              remain(capacity);
 
-	do
+    do
 	{
 		substr = mdns_get_next_substring(buffer, size, cur);
 		if ((MDNS_INVALID_POS == substr.offset) || (MDNS_MAX_SUBSTRINGS < counter++))
@@ -1074,7 +1238,7 @@ mDNSP::string_extract
 		}
 		if (0 != substr.length)
 		{
-			size_t to_copy = ((substr.length < remain) ? substr.length : remain);
+			size_t  to_copy((substr.length < remain) ? substr.length : remain);
 
 			memcpy(dst, reinterpret_cast<const char *>(buffer) + substr.offset, to_copy);
 			dst += to_copy;
@@ -1093,7 +1257,7 @@ mDNSP::string_extract
 		end = cur + 1;
 	}
 	offset = end;
-	return make_mdns_string(str, capacity - remain);
+    return make_mdns_string(str, capacity - remain);
 }
 
 static size_t
@@ -1105,15 +1269,15 @@ mDNSP::string_table_find
 	 const size_t                 first_length,
 	 const size_t                 total_length)
 {
-	for (size_t istr = 0; istr < string_table.count; ++istr)
+	for (size_t istr(0); istr < string_table.count; ++istr)
 	{
 		if (string_table.offset[istr] >= capacity)
 		{
 			continue;
 
 		}
-		size_t              offset = 0;
-		mDNS::string_pair_t sub_string = mdns_get_next_substring(buffer, capacity, string_table.offset[istr]);
+		size_t              offset(0);
+		mDNS::string_pair_t sub_string(mdns_get_next_substring(buffer, capacity, string_table.offset[istr]));
 
 		if ((0 == sub_string.length) || (sub_string.length != first_length))
 		{
@@ -1129,13 +1293,13 @@ mDNSP::string_table_find
 		offset += first_length + 1;
 		while (offset < total_length)
 		{
-			size_t dot_pos = mDNSP::string_find(str, total_length, '.', offset);
+			size_t dot_pos(mDNSP::string_find(str, total_length, '.', offset));
 
 			if (MDNS_INVALID_POS == dot_pos)
 			{
 				dot_pos = total_length;
 			}
-			size_t current_length = dot_pos - offset;
+			size_t  current_length(dot_pos - offset);
 
 			sub_string = mdns_get_next_substring(buffer, capacity, sub_string.offset + sub_string.length);
 			if ((0 == sub_string.length) || (sub_string.length != current_length))
@@ -1166,7 +1330,7 @@ mdns_string_table_add
 	 const size_t           offset)
 {
 	string_table.offset[string_table.next] = offset;
-	size_t table_capacity = (sizeof(string_table.offset) / sizeof(*string_table.offset));
+	size_t  table_capacity(sizeof(string_table.offset) / sizeof(*string_table.offset));
 
 	if (++string_table.count > table_capacity)
 	{
@@ -1190,23 +1354,26 @@ mDNSP::string_find
 		return MDNS_INVALID_POS;
 
 	}
-	const void * found = memchr(str + offset, cc, length - offset);
+    if (nullptr != str)
+    {
+        const void * found(memchr(str + offset, cc, length - offset));
 
-	if (nullptr != found)
-	{
-		return static_cast<size_t>(MDNS_POINTER_DIFF(found, str));
+        if (nullptr != found)
+        {
+            return static_cast<size_t>(MDNS_POINTER_DIFF(found, str));
 
-	}
+        }
+    }
 	return MDNS_INVALID_POS;
 }
 
 static void *
 mdns_string_make_ref
-	(void *       data,
-	 const size_t capacity,
-	 const size_t ref_offset)
+	(void *         data,
+	 const size_t   capacity,
+	 const size_t   ref_offset)
 {
-	if (sizeof(uint16_t) > capacity)
+    if (sizeof(uint16_t) > capacity)
 	{
 		return nullptr;
 
@@ -1223,47 +1390,54 @@ mDNSP::string_make
 	 const size_t           length,
 	 mDNS::string_table_t & string_table)
 {
-	size_t work_length = length;
-	size_t last_pos = 0;
-	size_t remain = capacity - MDNS_POINTER_DIFF(data, buffer);
+    if (0 < length)
+    {
+        size_t  work_length(length);
+        size_t  last_pos(0);
+        size_t  remain(capacity - MDNS_POINTER_DIFF(data, buffer));
 
-	if ('.' == name[work_length - 1])
-	{
-		--work_length;
-	}
-	while (last_pos < work_length)
-	{
-		size_t pos = mDNSP::string_find(name, work_length, '.', last_pos);
-		size_t sub_length = ((pos != MDNS_INVALID_POS) ? pos : work_length) - last_pos;
-		size_t total_length = work_length - last_pos;
-		size_t ref_offset = mDNSP::string_table_find(string_table, buffer, capacity,
-                                                     reinterpret_cast<char *>(const_cast<void *>(MDNS_POINTER_OFFSET_CONST(name, last_pos))),
-                                                     sub_length, total_length);
+        if ('.' == name[work_length - 1])
+        {
+            --work_length;
+        }
+        while (last_pos < work_length)
+        {
+            size_t  pos(mDNSP::string_find(name, work_length, '.', last_pos));
+            size_t  sub_length(((pos != MDNS_INVALID_POS) ? pos : work_length) - last_pos);
+            size_t  total_length(work_length - last_pos);
+            size_t  ref_offset(mDNSP::string_table_find(string_table, buffer, capacity,
+                                                         reinterpret_cast<char *>(const_cast<void *>(MDNS_POINTER_OFFSET_CONST(name, last_pos))),
+                                                         sub_length, total_length));
 
-		if (ref_offset != MDNS_INVALID_POS)
-		{
-			return mdns_string_make_ref(data, remain, ref_offset);
+            if (ref_offset != MDNS_INVALID_POS)
+            {
+                return mdns_string_make_ref(data, remain, ref_offset);
 
-		}
-		if (remain <= (sub_length + 1))
-		{
-			return nullptr;
+            }
+            if (remain <= (sub_length + 1))
+            {
+                return nullptr;
 
-		}
-		*reinterpret_cast<unsigned char *>(data) = static_cast<unsigned char>(sub_length);
-		memcpy(MDNS_POINTER_OFFSET(data, 1), name + last_pos, sub_length);
-		mdns_string_table_add(string_table, MDNS_POINTER_DIFF(data, buffer));
-		data = MDNS_POINTER_OFFSET(data, sub_length + 1);
-		last_pos = ((pos != MDNS_INVALID_POS) ? (pos + 1) : work_length);
-		remain = capacity - MDNS_POINTER_DIFF(data, buffer);
-	}
-	if (0 == remain)
-	{
-		return nullptr;
+            }
+            *reinterpret_cast<unsigned char *>(data) = static_cast<unsigned char>(sub_length);
+            memcpy(MDNS_POINTER_OFFSET(data, 1), name + last_pos, sub_length);
+            mdns_string_table_add(string_table, MDNS_POINTER_DIFF(data, buffer));
+            data = MDNS_POINTER_OFFSET(data, sub_length + 1);
+            last_pos = ((pos != MDNS_INVALID_POS) ? (pos + 1) : work_length);
+            remain = capacity - MDNS_POINTER_DIFF(data, buffer);
+        }
+        if (0 == remain)
+        {
+            return nullptr;
 
-	}
-	*reinterpret_cast<unsigned char *>(data) = 0;
-	return MDNS_POINTER_OFFSET(data, 1);
+        }
+        *reinterpret_cast<unsigned char *>(data) = 0;
+        return MDNS_POINTER_OFFSET(data, 1);
+    }
+    else
+    {
+        return nullptr;
+    }
 }
 
 static void *
@@ -1274,37 +1448,44 @@ mDNSP::string_make
 	 const char * name,
 	 const size_t length)
 {
-	size_t work_length = length;
-	size_t last_pos = 0;
-	size_t remain = capacity - MDNS_POINTER_DIFF(data, buffer);
+    if (0 < length)
+    {
+        size_t work_length(length);
+        size_t last_pos(0);
+        size_t remain(capacity - MDNS_POINTER_DIFF(data, buffer));
 
-	if ('.' == name[work_length - 1])
-	{
-		--work_length;
-	}
-	while (last_pos < work_length)
-	{
-		size_t pos = string_find(name, work_length, '.', last_pos);
-		size_t sub_length = ((pos != MDNS_INVALID_POS) ? pos : work_length) - last_pos;
+        if ('.' == name[work_length - 1])
+        {
+            --work_length;
+        }
+        while (last_pos < work_length)
+        {
+            size_t pos(string_find(name, work_length, '.', last_pos));
+            size_t sub_length(((pos != MDNS_INVALID_POS) ? pos : work_length) - last_pos);
 
-		if (remain <= (sub_length + 1))
-		{
-			return nullptr;
+            if (remain <= (sub_length + 1))
+            {
+                return nullptr;
 
-		}
-		*reinterpret_cast<unsigned char *>(data) = static_cast<unsigned char>(sub_length);
-		memcpy(MDNS_POINTER_OFFSET(data, 1), name + last_pos, sub_length);
-		data = MDNS_POINTER_OFFSET(data, sub_length + 1);
-		last_pos = ((pos != MDNS_INVALID_POS) ? (pos + 1) : work_length);
-		remain = capacity - MDNS_POINTER_DIFF(data, buffer);
-	}
-	if (0 == remain)
-	{
-		return nullptr;
+            }
+            *reinterpret_cast<unsigned char *>(data) = static_cast<unsigned char>(sub_length);
+            memcpy(MDNS_POINTER_OFFSET(data, 1), name + last_pos, sub_length);
+            data = MDNS_POINTER_OFFSET(data, sub_length + 1);
+            last_pos = ((pos != MDNS_INVALID_POS) ? (pos + 1) : work_length);
+            remain = capacity - MDNS_POINTER_DIFF(data, buffer);
+        }
+        if (0 == remain)
+        {
+            return nullptr;
 
-	}
-	*reinterpret_cast<unsigned char *>(data) = 0;
-	return MDNS_POINTER_OFFSET(data, 1);
+        }
+        *reinterpret_cast<unsigned char *>(data) = 0;
+        return MDNS_POINTER_OFFSET(data, 1);
+    }
+    else
+    {
+        return nullptr;
+    }
 }
 
 static size_t
@@ -1324,11 +1505,11 @@ mdns_records_parse
 #if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::mdns_records_parse enter\n";
 #endif /* defined(mdns_plusplus_LogActivity) */
-	size_t parsed = 0;
+	size_t  parsed(0);
 
-	for (size_t ii = 0; ii < records; ++ii)
+	for (size_t ii(0); ii < records; ++ii)
 	{
-		size_t name_offset = offset;
+		size_t  name_offset(offset);
 
 		mDNSP::string_skip(buffer, size, offset);
 		if ((offset + (sizeof(mDNS::rtype_t_) + sizeof(mDNS::rclass_t_) + sizeof(mDNS::ttl_t_) +sizeof(mDNS::leng_t_))) > size)
@@ -1339,14 +1520,14 @@ mdns_records_parse
 			return parsed;
 
 		}
-		size_t           name_length = offset - name_offset;
-		const uint16_t * data = reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET_CONST(buffer, offset));
-		mDNS::rtype_t_   rtype = mdns_ntohs(data++);
-		mDNS::rclass_t_  rclass = mdns_ntohs(data++);
-		mDNS::ttl_t_     ttl = mdns_ntohl(data++);
+		size_t          name_length(offset - name_offset);
+		auto            data(reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET_CONST(buffer, offset)));
+		mDNS::rtype_t_  rtype(mdns_ntohs(data++));
+		mDNS::rclass_t_ rclass(mdns_ntohs(data++));
+		mDNS::ttl_t_    ttl(mdns_ntohl(data++));
 
 		data++; // Adjust for the size of the ttl field */
-		mDNS::leng_t_ length = mdns_ntohs(data++);
+		mDNS::leng_t_   length(mdns_ntohs(data++));
 
 		offset += (sizeof(rtype) + sizeof(rclass) + sizeof(ttl) + sizeof(length));
 		if (static_cast<size_t>(length) <= (size - offset))
@@ -1397,9 +1578,10 @@ mdns_multicast_send
 	struct sockaddr_storage addr_storage;
 	struct sockaddr_in      addr;
 	struct sockaddr_in6     addr6;
-	struct sockaddr *       saddr = reinterpret_cast<struct sockaddr *>(&addr_storage);
-	socklen_t               saddrlen = sizeof(addr_storage);
+	auto                    saddr(reinterpret_cast<struct sockaddr *>(&addr_storage));
+	socklen_t               saddrlen(sizeof(addr_storage));
 
+    std::cerr << "mDNS sock " << sock << " size " << size << "\n";//!!!
 	if (0 != getsockname(sock, saddr, &saddrlen))
 	{
 #if defined(mdns_plusplus_LogActivity)
@@ -1480,14 +1662,14 @@ mDNS::discovery_recv
 	 void *             user_data)
 {
 	struct sockaddr_in6 addr;
-	struct sockaddr &   saddr = reinterpret_cast<struct sockaddr &>(addr);
-	socklen_t           addrlen = sizeof(addr);
+	auto &              saddr(reinterpret_cast<struct sockaddr &>(addr));
+	socklen_t           addrlen(sizeof(addr));
 
 	memset(&addr, 0, sizeof(addr));
 #if defined(__APPLE__)
 	saddr.sa_len = sizeof(addr);
 #endif /* defined(__APPLE__) */
-	mDNS::ssize_t_ ret = recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0, &saddr, &addrlen);
+	mDNS::ssize_t_ ret(recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0, &saddr, &addrlen));
 
 	if (0 >= ret)
 	{
@@ -1497,15 +1679,15 @@ mDNS::discovery_recv
 		return 0;
 
 	}
-	size_t           data_size = static_cast<size_t>(ret);
-	size_t           records = 0;
-	const uint16_t * data = reinterpret_cast<const uint16_t *>(buffer);
-	uint16_t         query_id = mdns_ntohs(data++);
-	uint16_t         flags = mdns_ntohs(data++);
-	count_t_         questions = mdns_ntohs(data++);
-	count_t_         answer_rrs = mdns_ntohs(data++);
-	count_t_         authority_rrs = mdns_ntohs(data++);
-	count_t_         additional_rrs = mdns_ntohs(data++);
+	auto        data_size(static_cast<size_t>(ret));
+	size_t      records(0);
+	auto        data(reinterpret_cast<const uint16_t *>(buffer));
+	uint16_t    query_id(mdns_ntohs(data++));
+	uint16_t    flags(mdns_ntohs(data++));
+	count_t_    questions(mdns_ntohs(data++));
+	count_t_    answer_rrs(mdns_ntohs(data++));
+	count_t_    authority_rrs(mdns_ntohs(data++));
+	count_t_    additional_rrs(mdns_ntohs(data++));
 
 	// According to RFC 6762 the query ID MUST match the sent query ID (which is 0 in our case)
 	if ((0 != query_id) || (flags != 0x8400))
@@ -1525,10 +1707,10 @@ mDNS::discovery_recv
 
 	}
 	*/
-	for (int ii = 0; ii < questions; ++ii)
+	for (int ii(0); ii < questions; ++ii)
 	{
-		size_t ofs = MDNS_POINTER_DIFF(data, buffer);
-		size_t verify_ofs = 12;
+		size_t ofs(MDNS_POINTER_DIFF(data, buffer));
+		size_t verify_ofs(12);
 
 		// Verify it's our question, _services._dns-sd._udp.local.
 		if (! mDNSP::string_equal(buffer, data_size, ofs, mdns_services_query, sizeof(mdns_services_query), verify_ofs))
@@ -1540,8 +1722,8 @@ mDNS::discovery_recv
 
 		}
 		data = reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET(buffer, ofs));
-		mDNS::rtype_t_  rtype = mdns_ntohs(data++);
-		mDNS::rclass_t_ rclass = mdns_ntohs(data++);
+		mDNS::rtype_t_  rtype(mdns_ntohs(data++));
+		mDNS::rclass_t_ rclass(mdns_ntohs(data++));
 
 		// Make sure we get a reply based on our PTR question for class IN
 		if ((rtype != kRecordTypePTR) || ((rclass & 0x7FFF) != kClassTypeIn))
@@ -1553,14 +1735,14 @@ mDNS::discovery_recv
 
 		}
 	}
-	for (int ii = 0; ii < answer_rrs; ++ii)
+	for (int ii(0); ii < answer_rrs; ++ii)
 	{
-		size_t ofs = MDNS_POINTER_DIFF(data, buffer);
-		size_t verify_ofs = 12;
+		size_t ofs(MDNS_POINTER_DIFF(data, buffer));
+		size_t verify_ofs(12);
 		// Verify it's an answer to our question, _services._dns-sd._udp.local.
-		size_t name_offset = ofs;
-		bool   is_answer = mDNSP::string_equal(buffer, data_size, ofs, mdns_services_query, sizeof(mdns_services_query), verify_ofs);
-		size_t name_length = ofs - name_offset;
+		size_t name_offset(ofs);
+		bool   is_answer(mDNSP::string_equal(buffer, data_size, ofs, mdns_services_query, sizeof(mdns_services_query), verify_ofs));
+		size_t name_length(ofs - name_offset);
 
 		if ((ofs + (sizeof(mDNS::rtype_t_) + sizeof(mDNS::rclass_t_) + sizeof(mDNS::ttl_t_) + sizeof(mDNS::leng_t_))) > data_size)
 		{
@@ -1571,12 +1753,12 @@ mDNS::discovery_recv
 
 		}
 		data = reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET(buffer, ofs));
-		mDNS::rtype_t_  rtype = mdns_ntohs(data++);
-		mDNS::rclass_t_ rclass = mdns_ntohs(data++);
-		mDNS::ttl_t_    ttl = mdns_ntohl(data++);
+		mDNS::rtype_t_  rtype(mdns_ntohs(data++));
+		mDNS::rclass_t_ rclass(mdns_ntohs(data++));
+		mDNS::ttl_t_    ttl(mdns_ntohl(data++));
 
 		data++; // Adjust for the size of the ttl field */
-		mDNS::leng_t_ length = mdns_ntohs(data++);
+		mDNS::leng_t_ length(mdns_ntohs(data++));
 
 		if (static_cast<size_t>(length) > (data_size - ofs))
 		{
@@ -1603,8 +1785,8 @@ mDNS::discovery_recv
 		}
 		data = reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET_CONST(data, length));
 	}
-	size_t total_records = records;
-	size_t offset = MDNS_POINTER_DIFF(data, buffer);
+	size_t  total_records(records);
+	size_t  offset(MDNS_POINTER_DIFF(data, buffer));
 
 	records = mdns_records_parse(sock, saddr, addrlen, buffer, data_size, offset, kEntryTypeAuthority, query_id, authority_rrs,
                                  callback, user_data);
@@ -1634,14 +1816,14 @@ mDNS::socket_listen
 	 void *             user_data)
 {
 	struct sockaddr_in6 addr;
-	struct sockaddr &   saddr = reinterpret_cast<struct sockaddr &>(addr);
-	socklen_t           addrlen = sizeof(addr);
+	auto                saddr(reinterpret_cast<struct sockaddr &>(addr));
+	socklen_t           addrlen(sizeof(addr));
 
 	memset(&addr, 0, sizeof(addr));
 #if defined(__APPLE__)
 	saddr.sa_len = sizeof(addr);
 #endif /* defined(__APPLE__) */
-	mDNS::ssize_t_ ret = recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0, &saddr, &addrlen);
+	mDNS::ssize_t_ ret(recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0, &saddr, &addrlen));
 
 	if (0 >= ret)
 	{
@@ -1651,28 +1833,28 @@ mDNS::socket_listen
 		return 0;
 
 	}
-	size_t           data_size = static_cast<size_t>(ret);
-	const uint16_t * data = reinterpret_cast<const uint16_t *>(buffer);
-	uint16_t         query_id = mdns_ntohs(data++);
-	uint16_t         flags = mdns_ntohs(data++);
-	count_t_         questions = mdns_ntohs(data++);
+	auto        data_size(static_cast<size_t>(ret));
+	auto        data(reinterpret_cast<const uint16_t *>(buffer));
+	uint16_t    query_id(mdns_ntohs(data++));
+	uint16_t    flags(mdns_ntohs(data++));
+	count_t_    questions(mdns_ntohs(data++));
 
 	// This data is unused at the moment, skip
-	count_t_ answer_rrs = mdns_ntohs(data++);
-	count_t_ authority_rrs = mdns_ntohs(data++);
-	count_t_ additional_rrs = mdns_ntohs(data++);
+	count_t_ answer_rrs(mdns_ntohs(data++));
+	count_t_ authority_rrs(mdns_ntohs(data++));
+	count_t_ additional_rrs(mdns_ntohs(data++));
 
 	MDNS_UNUSED_VAR_(answer_rrs);
 	MDNS_UNUSED_VAR_(authority_rrs);
 	MDNS_UNUSED_VAR_(additional_rrs);
-	size_t parsed = 0;
+	size_t parsed(0);
 
-	for (int iquestion = 0; iquestion < questions; ++iquestion)
+	for (int iquestion(0); iquestion < questions; ++iquestion)
 	{
-		size_t question_offset = MDNS_POINTER_DIFF(data, buffer);
-		size_t offset = question_offset;
-		size_t verify_ofs = 12;
-		bool   dns_sd = false;
+		size_t question_offset(MDNS_POINTER_DIFF(data, buffer));
+		size_t offset(question_offset);
+		size_t verify_ofs(12);
+		bool   dns_sd(false);
 
 		if (mDNSP::string_equal(buffer, data_size, offset, mdns_services_query, sizeof(mdns_services_query), verify_ofs))
 		{
@@ -1687,12 +1869,12 @@ mDNS::socket_listen
 
 			}
 		}
-		size_t length = offset - question_offset;
+		size_t length(offset - question_offset);
 
 		data = reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET_CONST(buffer, offset));
-		mDNS::rtype_t_  rtype = mdns_ntohs(data++);
-		mDNS::rclass_t_ rclass = mdns_ntohs(data++);
-		mDNS::rclass_t_ class_without_flushbit = (rclass & ~MDNS_CACHE_FLUSH);
+		mDNS::rtype_t_  rtype(mdns_ntohs(data++));
+		mDNS::rclass_t_ rclass(mdns_ntohs(data++));
+		mDNS::rclass_t_ class_without_flushbit(rclass & ~MDNS_CACHE_FLUSH);
 
 		// Make sure we get a question of class IN
 		if ((kClassTypeIn != class_without_flushbit) && (kClassTypeAny != class_without_flushbit))
@@ -1742,10 +1924,10 @@ mDNS::query_send
 
 	}
 	// Ask for a unicast response since it's a one-shot query
-	mDNS::rclass_t_         rclass = (mDNS::kClassTypeIn | MDNS_UNICAST_RESPONSE);
+	mDNS::rclass_t_         rclass(mDNS::kClassTypeIn | MDNS_UNICAST_RESPONSE);
 	struct sockaddr_storage addr_storage;
-	struct sockaddr &       saddr = reinterpret_cast<struct sockaddr &>(addr_storage);
-	socklen_t               saddrlen = sizeof(addr_storage);
+	auto                    saddr(reinterpret_cast<struct sockaddr &>(addr_storage));
+	socklen_t               saddrlen(sizeof(addr_storage));
 
 	if (0 == getsockname(sock, &saddr, &saddrlen))
 	{
@@ -1763,7 +1945,7 @@ mDNS::query_send
             }
         }
 	}
-	header_t * header = reinterpret_cast<header_t *>(buffer);
+	auto    header(reinterpret_cast<header_t *>(buffer));
 
 	// Query ID
 	header->query_id = htons(query_id);
@@ -1775,7 +1957,7 @@ mDNS::query_send
 	header->answer_rrs = header->authority_rrs = header->additional_rrs = 0;
 	// Fill in question
 	// Name string
-	void * data = MDNS_POINTER_OFFSET(buffer, sizeof(header_t));
+	void * data(MDNS_POINTER_OFFSET(buffer, sizeof(header_t)));
 
 	data = mDNSP::string_make(buffer, capacity, data, name, length);
 	if (nullptr == data)
@@ -1787,7 +1969,7 @@ mDNS::query_send
 	data = mdns_htons(data, type);
 	//! Optional unicast response based on local port, class IN
 	data = mdns_htons(data, rclass);
-	size_t tosend = MDNS_POINTER_DIFF(data, buffer);
+	size_t tosend(MDNS_POINTER_DIFF(data, buffer));
 
 	if (! mdns_multicast_send(sock, buffer, static_cast<size_t>(tosend)))
 	{
@@ -1810,15 +1992,15 @@ mDNS::query_recv
 	 const int          only_query_id)
 {
 	struct sockaddr_in6 addr;
-	struct sockaddr &   saddr = reinterpret_cast<struct sockaddr &>(addr);
-	socklen_t           addrlen = sizeof(addr);
+	auto                saddr(reinterpret_cast<struct sockaddr &>(addr));
+	socklen_t           addrlen(sizeof(addr));
 
 	memset(&addr, 0, sizeof(addr));
 #if defined(__APPLE__)
 	saddr.sa_len = sizeof(addr);
 #endif /* defined(__APPLE__) */
-	mDNS::ssize_t_ ret = recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0,
-                                  &saddr, &addrlen);
+	mDNS::ssize_t_ ret(recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0,
+                                  &saddr, &addrlen));
 
 	if (0 >= ret)
 	{
@@ -1828,17 +2010,17 @@ mDNS::query_recv
 		return 0;
 
 	}
-	size_t           data_size = static_cast<size_t>(ret);
-	const uint16_t * data = reinterpret_cast<const uint16_t *>(buffer);
-	uint16_t         query_id = mdns_ntohs(data++);
-	uint16_t         flags = mdns_ntohs(data++);
+	auto        data_size(static_cast<size_t>(ret));
+	auto        data(reinterpret_cast<const uint16_t *>(buffer));
+	uint16_t    query_id(mdns_ntohs(data++));
+	uint16_t    flags(mdns_ntohs(data++));
 
 	/* flags not used, skip */
 	MDNS_UNUSED_VAR_(flags);
-	count_t_ questions = mdns_ntohs(data++);
-	count_t_ answer_rrs = mdns_ntohs(data++);
-	count_t_ authority_rrs = mdns_ntohs(data++);
-	count_t_ additional_rrs = mdns_ntohs(data++);
+	count_t_ questions(mdns_ntohs(data++));
+	count_t_ answer_rrs(mdns_ntohs(data++));
+	count_t_ authority_rrs(mdns_ntohs(data++));
+	count_t_ additional_rrs(mdns_ntohs(data++));
 
 	if ((only_query_id > 0) && (query_id != only_query_id))
 	{
@@ -1857,9 +2039,9 @@ mDNS::query_recv
 
 	}
 	// Skip questions part
-	for (int ii = 0; ii < questions; ++ii)
+	for (int ii(0); ii < questions; ++ii)
 	{
-		size_t ofs = MDNS_POINTER_DIFF(data, buffer);
+		size_t ofs(MDNS_POINTER_DIFF(data, buffer));
 
 		if (! mDNSP::string_skip(buffer, data_size, ofs))
 		{
@@ -1867,17 +2049,17 @@ mDNS::query_recv
 
 		}
 		data = reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET_CONST(buffer, ofs));
-		mDNS::rtype_t_  rtype = mdns_ntohs(data++);
-		mDNS::rclass_t_ rclass = mdns_ntohs(data++);
+		mDNS::rtype_t_  rtype(mdns_ntohs(data++));
+		mDNS::rclass_t_ rclass(mdns_ntohs(data++));
 
 		/* Record type and class not used, skip */
 		MDNS_UNUSED_VAR_(rtype);
 		MDNS_UNUSED_VAR_(rclass);
 	}
-	size_t total_records = 0;
-	size_t offset = MDNS_POINTER_DIFF(data, buffer);
-	size_t records = mdns_records_parse(sock, saddr, addrlen, buffer, data_size, offset, kEntryTypeAnswer, query_id, answer_rrs,
-                                        callback, user_data);
+	size_t  total_records(0);
+	size_t  offset(MDNS_POINTER_DIFF(data, buffer));
+	size_t  records(mdns_records_parse(sock, saddr, addrlen, buffer, data_size, offset, kEntryTypeAnswer, query_id, answer_rrs,
+                                        callback, user_data));
 
 	total_records += records;
 	if (records != static_cast<size_t>(answer_rrs))
@@ -1914,7 +2096,7 @@ mdns_answer_add_question_unicast
 	 const size_t              name_length,
 	 mDNS::string_table_t &    string_table)
 {
-	const mDNS::rclass_t_ rclass = (MDNS_UNICAST_RESPONSE | mDNS::kClassTypeIn);
+	const mDNS::rclass_t_   rclass(MDNS_UNICAST_RESPONSE | mDNS::kClassTypeIn);
 
 	data = mDNSP::string_make(buffer, capacity, data, name, name_length, string_table);
 	if (nullptr == data)
@@ -1922,7 +2104,7 @@ mdns_answer_add_question_unicast
 		return nullptr;
 
 	}
-	size_t remain = capacity - MDNS_POINTER_DIFF(data, buffer);
+	size_t remain(capacity - MDNS_POINTER_DIFF(data, buffer));
 
 	if (remain < (sizeof(record_type) + sizeof(rclass)))
 	{
@@ -1948,7 +2130,7 @@ mdns_answer_add_record_header
 		return nullptr;
 
 	}
-	size_t remain = capacity - MDNS_POINTER_DIFF(data, buffer);
+	size_t  remain(capacity - MDNS_POINTER_DIFF(data, buffer));
 
 	if (remain < (sizeof(record.type) + sizeof(record.rclass) + sizeof(record.ttl) + sizeof(mDNS::leng_t_)))
 	{
@@ -1973,7 +2155,7 @@ mdns_answer_add_record
 	 const mDNS::record_t & record,
 	 mDNS::string_table_t & string_table)
 {
-	// TXT records will be coalesced into one record later
+    // TXT records will be coalesced into one record later
 	if ((nullptr == data) || (mDNS::kRecordTypeTXT == record.type))
 	{
 		return data;
@@ -1986,9 +2168,9 @@ mdns_answer_add_record
 
 	}
 	// Pointer to length of record to be filled at end
-	void *       record_length = MDNS_POINTER_OFFSET(data, - static_cast<int>(sizeof(mDNS::leng_t_)));
-	const void * record_data = data;
-	size_t       remain = capacity - MDNS_POINTER_DIFF(data, buffer);
+	void *       record_length(MDNS_POINTER_OFFSET(data, - static_cast<int>(sizeof(mDNS::leng_t_))));
+	const void * record_data(data);
+	size_t       remain(capacity - MDNS_POINTER_DIFF(data, buffer));
 
 	switch (record.type)
 	{
@@ -2085,15 +2267,16 @@ mdns_answer_add_txt_record
 	 const mDNS::ttl_t_     ttl,
 	 mDNS::string_table_t & string_table)
 {
-	// Pointer to length of record to be filled at end
-	void *       record_length = nullptr;
-	const void * record_data = nullptr;
+    // Pointer to length of record to be filled at end
+	void *       record_length(nullptr);
+	const void * record_data(nullptr);
 	size_t       remain;
 
-	for (size_t irec = 0; (nullptr != data) && (irec < record_count); ++irec)
+	for (size_t irec(0); (nullptr != data) && (irec < record_count); ++irec)
 	{
-		mDNS::record_t	record = records[irec];
+        mDNS::record_t	record;
 
+        record.copy(records[irec]);
 		if (record.type != mDNS::kRecordTypeTXT)
 		{
 			continue;
@@ -2104,16 +2287,16 @@ mdns_answer_add_txt_record
 		{
 			data = mdns_answer_add_record_header(buffer, capacity, data, record, string_table);
 			if (nullptr == data)
-			  {
-				return data;
+            {
+                return data;
 
-			  }
+			}
 			record_length = MDNS_POINTER_OFFSET(data, - static_cast<int>(sizeof(mDNS::leng_t_)));
 			record_data = data;
 		}
 		// TXT strings are unlikely to be shared, just make them raw. Also need one byte for
 		// termination, thus the <= check
-		size_t string_length = record.data.txt.key.length + record.data.txt.value.length + 1;
+		size_t  string_length(record.data.txt.key.length + record.data.txt.value.length + 1);
 
 		if (nullptr == data)
 		{
@@ -2129,7 +2312,7 @@ mdns_answer_add_txt_record
 			return nullptr;
 
 		}
-		unsigned char * strdata = reinterpret_cast<unsigned char *>(data);
+		auto    strdata(reinterpret_cast<unsigned char *>(data));
 
 		*strdata++ = static_cast<unsigned char>(string_length);
 		memcpy(strdata, record.data.txt.key.str, record.data.txt.key.length);
@@ -2153,10 +2336,10 @@ mdns_answer_get_record_count
 	 const size_t           record_count)
 {
 	// TXT records will be coalesced into one record
-	mDNS::count_t_ total_count = 0;
-	mDNS::count_t_ txt_record = 0;
+	mDNS::count_t_ total_count(0);
+	mDNS::count_t_ txt_record(0);
 
-	for (size_t irec = 0; irec < record_count; ++irec)
+	for (size_t irec(0); irec < record_count; ++irec)
 	{
 		if (mDNS::kRecordTypeTXT == records[irec].type)
 		{
@@ -2195,10 +2378,10 @@ mDNS::query_answer_unicast
 		return false;
 
 	}
-	mDNS::rclass_t_ rclass = (MDNS_CACHE_FLUSH | mDNS::kClassTypeIn);
-	mDNS::ttl_t_    ttl = 10;
+	mDNS::rclass_t_ rclass(MDNS_CACHE_FLUSH | mDNS::kClassTypeIn);
+	mDNS::ttl_t_    ttl(10);
 	// Basic answer structure
-	header_t *      header = reinterpret_cast<header_t *>(buffer);
+	auto            header(reinterpret_cast<header_t *>(buffer));
 
 	header->query_id = htons(query_id);
 	header->flags = htons(0x8400);
@@ -2206,21 +2389,22 @@ mDNS::query_answer_unicast
 	header->answer_rrs = htons(1);
 	header->authority_rrs = htons(mdns_answer_get_record_count(authority, authority_count));
 	header->additional_rrs = htons(mdns_answer_get_record_count(additional, additional_count));
-	string_table_t string_table = { { 0 }, 0, 0};
-	void *         data = MDNS_POINTER_OFFSET(buffer, sizeof(header_t));
+	string_table_t  string_table = { { 0 }, 0, 0};
+	void *          data(MDNS_POINTER_OFFSET(buffer, sizeof(header_t)));
 
 	// Fill in question
 	data = mdns_answer_add_question_unicast(buffer, capacity, data, record_type, name, name_length, string_table);
 	// Fill in answer
-	mDNS::record_t	record = answer;
+	mDNS::record_t  record;
 
+    record.copy(answer);
 	record.rclass = rclass;
 	record.ttl = ttl;
 	data = mdns_answer_add_record(buffer, capacity, data, record, string_table);
 	// Fill in authority records
-	for (size_t irec = 0; (nullptr != data) && (irec < authority_count); ++irec)
+	for (size_t irec(0); (nullptr != data) && (irec < authority_count); ++irec)
 	{
-		record = authority[irec];
+		record.copy(authority[irec]);
 		record.rclass = rclass;
 		if (0 == record.ttl)
 		  {
@@ -2230,9 +2414,9 @@ mDNS::query_answer_unicast
 	}
 	data = mdns_answer_add_txt_record(buffer, capacity, data, authority, authority_count, rclass, ttl, string_table);
 	// Fill in additional records
-	for (size_t irec = 0; (nullptr != data) && (irec < additional_count); ++irec)
+	for (size_t irec(0); (nullptr != data) && (irec < additional_count); ++irec)
 	{
-		record = additional[irec];
+		record.copy(additional[irec]);
 		record.rclass = rclass;
 		if (0 == record.ttl)
 		  {
@@ -2246,7 +2430,7 @@ mDNS::query_answer_unicast
 		return false;
 
 	}
-	size_t tosend = MDNS_POINTER_DIFF(data, buffer);
+	size_t  tosend(MDNS_POINTER_DIFF(data, buffer));
 
 	return mdns_unicast_send(sock, address, address_size, buffer, tosend);
 }
@@ -2264,7 +2448,7 @@ mdns_answer_multicast_rclass_ttl
 	 const size_t           additional_count,
 	 const mDNS::ttl_t_     ttl)
 {
-	if (capacity < (sizeof(mDNS::header_t) + 32 + 4))
+    if (capacity < (sizeof(mDNS::header_t) + 32 + 4))
 	{
 #if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::mdns_answer_multicast_rclass_ttl exit: insufficient capacity\n";
@@ -2273,7 +2457,7 @@ mdns_answer_multicast_rclass_ttl
 
 	}
 	// Basic answer structure
-	mDNS::header_t * header = reinterpret_cast<mDNS::header_t *>(buffer);
+	auto    header(reinterpret_cast<mDNS::header_t *>(buffer));
 
 	header->query_id = 0;
 	header->flags = htons(0x8400);
@@ -2281,26 +2465,26 @@ mdns_answer_multicast_rclass_ttl
 	header->answer_rrs = htons(1);
 	header->authority_rrs = htons(mdns_answer_get_record_count(authority, authority_count));
 	header->additional_rrs = htons(mdns_answer_get_record_count(additional, additional_count));
-	mDNS::string_table_t string_table = { { 0 }, 0, 0 };
-	void *               data = MDNS_POINTER_OFFSET(buffer, sizeof(mDNS::header_t));
-
+	mDNS::string_table_t    string_table = { { 0 }, 0, 0 };
+	void *                  data(MDNS_POINTER_OFFSET(buffer, sizeof(mDNS::header_t)));
 	// Fill in answer
-	mDNS::record_t	record = answer;
+	mDNS::record_t          record;
 
+    record.copy(answer);
 	mdns_record_update_rclass_ttl(record, rclass, ttl);
 	data = mdns_answer_add_record(buffer, capacity, data, record, string_table);
 	// Fill in authority records
-	for (size_t irec = 0; (nullptr != data) && (irec < authority_count); ++irec)
+	for (size_t irec(0); (nullptr != data) && (irec < authority_count); ++irec)
 	{
-		record = authority[irec];
+		record.copy(authority[irec]);
 		mdns_record_update_rclass_ttl(record, rclass, ttl);
 		data = mdns_answer_add_record(buffer, capacity, data, record, string_table);
 	}
 	data = mdns_answer_add_txt_record(buffer, capacity, data, authority, authority_count, rclass, ttl, string_table);
 	// Fill in additional records
-	for (size_t irec = 0; (nullptr != data) && (irec < additional_count); ++irec)
+	for (size_t irec(0); (nullptr != data) && (irec < additional_count); ++irec)
 	{
-		record = additional[irec];
+		record.copy(additional[irec]);
 		mdns_record_update_rclass_ttl(record, rclass, ttl);
 		data = mdns_answer_add_record(buffer, capacity, data, record, string_table);
 	}
@@ -2310,9 +2494,9 @@ mdns_answer_multicast_rclass_ttl
 		return false;
 
 	}
-	size_t tosend = MDNS_POINTER_DIFF(data, buffer);
+	size_t  tosend(MDNS_POINTER_DIFF(data, buffer));
 
-	return mdns_multicast_send(sock, buffer, tosend);
+    return mdns_multicast_send(sock, buffer, tosend);
 }
 
 static bool
@@ -2342,7 +2526,7 @@ mDNS::query_answer_multicast
 	 const record_t * additional,
 	 const size_t     additional_count)
 {
-	mDNS::rclass_t_ rclass = mDNS::kClassTypeIn;
+	mDNS::rclass_t_ rclass(mDNS::kClassTypeIn);
 
 	return mdns_answer_multicast_rclass(sock, buffer, capacity, rclass, answer, authority, authority_count, additional, additional_count);
 }
@@ -2358,7 +2542,7 @@ mDNS::announce_multicast
 	 const record_t * additional,
 	 const size_t     additional_count)
 {
-	mDNS::rclass_t_ rclass = (mDNS::kClassTypeIn | MDNS_CACHE_FLUSH);
+	mDNS::rclass_t_ rclass(mDNS::kClassTypeIn | MDNS_CACHE_FLUSH);
 
 	return mdns_answer_multicast_rclass(sock, buffer, capacity, rclass, answer, authority, authority_count, additional, additional_count);
 }
@@ -2374,7 +2558,7 @@ mDNS::goodbye_multicast
 	 const record_t * additional,
 	 const size_t     additional_count)
 {
-	mDNS::rclass_t_ rclass = (mDNS::kClassTypeIn | MDNS_CACHE_FLUSH);
+	mDNS::rclass_t_ rclass(mDNS::kClassTypeIn | MDNS_CACHE_FLUSH);
 
 	return mdns_answer_multicast_rclass_ttl(sock, buffer, capacity, rclass, answer, authority, authority_count, additional,
                                             additional_count, 0);
@@ -2395,7 +2579,7 @@ mDNS::record_parse_ptr
 	// PTR record is just a string
 	if ((size >= (offset + length)) && (length >= 2))
 	{
-		size_t work_offset = offset;
+		size_t work_offset(offset);
 
 		return mDNSP::string_extract(buffer, size, work_offset, strbuffer, capacity);
 
@@ -2417,7 +2601,7 @@ mDNS::record_parse_srv
 #endif /* defined(mdns_plusplus_LogActivity) */
 	record_srv_t srv;
 
-	memset(&srv, 0, sizeof(srv));
+	memset(reinterpret_cast<void *>(&srv), 0, sizeof(srv));
 	// Read the service priority, weight, port number and the discovery name
 	// SRV record format (http://www.ietf.org/rfc/rfc2782.txt):
 	// 2 bytes network-order unsigned priority
@@ -2427,12 +2611,12 @@ mDNS::record_parse_srv
 	if ((size >= (offset + length)) &&
 			((sizeof(srv.priority) + sizeof(srv.weight) + sizeof(srv.port) + sizeof(mDNS::leng_t_)) <= length))
 	{
-		const uint16_t * recorddata = reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET_CONST(buffer, offset));
+		auto    recorddata(reinterpret_cast<const uint16_t *>(MDNS_POINTER_OFFSET_CONST(buffer, offset)));
 
 		srv.priority = mdns_ntohs(recorddata++);
 		srv.weight = mdns_ntohs(recorddata++);
 		srv.port = mdns_ntohs(recorddata++);
-		size_t  work_offset = offset + (sizeof(srv.priority) + sizeof(srv.weight) + sizeof(srv.port));
+		size_t  work_offset(offset + (sizeof(srv.priority) + sizeof(srv.weight) + sizeof(srv.port)));
 
 		srv.name = mDNSP::string_extract(buffer, size, work_offset, strbuffer, capacity);
 	}
@@ -2495,9 +2679,9 @@ mDNS::record_parse_txt
 #if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::record_parse_txt enter\n";
 #endif /* defined(mdns_plusplus_LogActivity) */
-	size_t  work_offset = offset;
-	size_t  parsed = 0;
-	size_t  end = work_offset + length;
+	size_t  work_offset(offset);
+	size_t  parsed(0);
+	size_t  end(work_offset + length);
 
 	if (size < end)
 	{
@@ -2505,13 +2689,13 @@ mDNS::record_parse_txt
 	}
 	while ((work_offset < end) && (parsed < capacity))
 	{
-        const char * strdata = reinterpret_cast<const char *>(MDNS_POINTER_OFFSET_CONST(buffer, work_offset)) + 1;
-		size_t       sublength = *reinterpret_cast<const unsigned char *>(strdata);
+        auto    strdata(reinterpret_cast<const char *>(MDNS_POINTER_OFFSET_CONST(buffer, work_offset)) + 1);
+		size_t  sublength(*reinterpret_cast<const unsigned char *>(strdata));
 
 		work_offset += sublength + 1;
-		size_t separator = 0;
+		size_t separator(0);
 
-		for (size_t cc = 0; cc < sublength; ++cc)
+		for (size_t cc(0); cc < sublength; ++cc)
 		{
 			// DNS-SD TXT record keys MUST be printable US-ASCII, [0x20, 0x7E]
 			if ((strdata[cc] < 0x20) || (strdata[cc] > 0x7E))
@@ -2541,6 +2725,10 @@ mDNS::record_parse_txt
 			records[parsed].key = make_mdns_string(strdata, sublength);
 			records[parsed].value = make_mdns_string("");
 		}
+#if defined(mdns_plusplus_LogActivity)
+        std::cerr << "mDNS::record_parse_txt key = '" << mdns_string_to_std_string(records[parsed].key) <<
+                        "', value = '" << mdns_string_to_std_string(records[parsed].value) << "'\n";
+#endif /* defined(mdns_plusplus_LogActivity) */
 		++parsed;
 	}
 	return parsed;
