@@ -276,10 +276,9 @@ service_callback
 		return false;
 
 	}
-	const char          dns_sd[] = "_services._dns-sd._udp.local.";
+	mDNS::string_t      dns_sd(make_mdns_string("_services._dns-sd._udp.local."));
 	auto                servicePtr(reinterpret_cast<const service_t *>(user_data));
 	const service_t &   service(*servicePtr);
-	//mDNS::string_t    fromaddrstr(ip_address_to_string(addrbuffer, sizeof(addrbuffer), from, addrlen));
 	size_t              offset(name_offset);
 	mDNS::string_t      name(mDNS::mDNSPrivate::string_extract(data, size, offset, namebuffer, sizeof(namebuffer)));
 	const char *        record_name(nullptr);
@@ -314,7 +313,7 @@ service_callback
 
 	}
 	std::cout << "Query " << record_name << " " << MDNS_STRING_FORMAT(name) << std::endl;
-	if (((sizeof(dns_sd) - 1) == name._length) && (0 == strncmp(name._str, dns_sd, name._length)))
+	if (name == dns_sd)
 	{
 		if ((mDNS::kRecordTypePTR == rtype) || (mDNS::kRecordTypeANY == rtype))
 		{
@@ -345,7 +344,7 @@ service_callback
 	}
     else
     {
-        if ((name._length == service._service._length) && (0 == strncmp(name._str, service._service._str, name._length)))
+        if (name == service._service)
         {
             if ((mDNS::kRecordTypePTR == rtype) || (mDNS::kRecordTypeANY == rtype))
             {
@@ -400,8 +399,7 @@ service_callback
         }
         else
         {
-            if ((name._length == service._serviceInstance._length) &&
-                (0 == strncmp(name._str, service._serviceInstance._str, name._length)))
+            if (name == service._serviceInstance)
             {
                 if ((mDNS::kRecordTypeSRV == rtype) || (mDNS::kRecordTypeANY == rtype))
                 {
@@ -452,8 +450,7 @@ service_callback
             }
             else
             {
-                if ((name._length == service._hostnameQualified._length) &&
-                    (0 == strncmp(name._str, service._hostnameQualified._str, name._length)))
+                if (name == service._hostnameQualified)
                 {
                     if (((mDNS::kRecordTypeA == rtype) || (mDNS::kRecordTypeANY == rtype)) &&
                          (AF_INET == service._addressIpv4.sin_family))
@@ -558,6 +555,7 @@ service_callback
         }
     }
 	release_mdns_string(name);
+    release_mdns_string(dns_sd);
 	return true;
 }
 
@@ -1015,7 +1013,7 @@ send_mdns_query
 		}
 	}
 	// This is a simple implementation that loops for 10 seconds or as long as we get replies
-	struct timeval timeout;
+	struct timeval  timeout;
 
 	timeout.tv_sec = 10;
 	timeout.tv_usec = 0;
