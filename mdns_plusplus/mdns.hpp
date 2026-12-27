@@ -12,48 +12,109 @@
  *
  */
 
-#pragma once
+#if (! defined(mdns_hpp_))
+# define mdns_hpp_ /* Header guard */
 
-#include <mdns_plusplusConfig.h>
+# include <mdns_plusplusConfig.h>
 
-#include <errno.h>
-#include <iomanip>
-#include <iostream>
-#include <stdint.h>
-#include <stddef.h>
-#include <stdlib.h>
-#include <string.h>
-#include <fcntl.h>
-#if defined(_WIN32)
- #include <Winsock2.h>
- #include <Ws2tcpip.h>
- #if defined(_MSC_BUILD)
-  #define strncasecmp   _strnicmp
- #else /* not defined(_MSC_BUILD) */
-  #if (! defined(strncasecmp))
-   #define strncasecmp  strnicmp
-  #endif /* not defined(strncasecmp) */
- #endif /* not defined(_MSC_BUILD) */
-#else /* not defined(_WIN32) */
- #include <unistd.h>
- #include <sys/socket.h>
- #include <netinet/in.h>
-#endif /* not defined(_WIN32) */
+# include <errno.h>
+# include <iomanip>
+# include <iostream>
+# include <stdint.h>
+# include <stddef.h>
+# include <stdlib.h>
+# include <string.h>
+# include <fcntl.h>
+# include <sstream>
+# if defined(_WIN32)
+#  include <Winsock2.h>
+#  include <Ws2tcpip.h>
+#  if defined(_MSC_BUILD)
+#   define strncasecmp   _strnicmp
+#  else /* not defined(_MSC_BUILD) */
+#   if (! defined(strncasecmp))
+#    define strncasecmp  strnicmp
+#   endif /* not defined(strncasecmp) */
+#  endif /* not defined(_MSC_BUILD) */
+# else /* not defined(_WIN32) */
+#  include <unistd.h>
+#  include <sys/socket.h>
+#  include <netinet/in.h>
+# endif /* not defined(_WIN32) */
 
-#define MDNS_INVALID_POS static_cast<size_t>(-1)
+# define MDNS_INVALID_POS static_cast<size_t>(-1)
 
-#define MDNS_STRING_CONST(ss)  (ss), (sizeof((ss)) - 1)
-#define MDNS_STRING_ARGS(ss)   ss._str, ss._length
-#define MDNS_STRING_FORMAT(ss) std::setw(static_cast<int>(ss._length)) << ss._str
+# define MDNS_STRING_CONST(ss)  (ss), (sizeof((ss)) - 1)
+# define MDNS_STRING_ARGS(ss)   ss._str, ss._length
+# define MDNS_STRING_FORMAT(ss) std::setw(static_cast<int>(ss._length)) << ss._str
 
-#define MDNS_POINTER_OFFSET(pp, ofs)       reinterpret_cast<void *>(reinterpret_cast<char *>(pp) + static_cast<ptrdiff_t>(ofs))
-#define MDNS_POINTER_OFFSET_CONST(pp, ofs) reinterpret_cast<const void *>(reinterpret_cast<const char *>(pp) + static_cast<ptrdiff_t>(ofs))
-#define MDNS_POINTER_DIFF(aa, bb)          static_cast<size_t>(reinterpret_cast<const char *>(aa) - reinterpret_cast<const char *>(bb))
+# define MDNS_POINTER_OFFSET(pp, ofs)       reinterpret_cast<void *>(reinterpret_cast<char *>(pp) + static_cast<ptrdiff_t>(ofs))
+# define MDNS_POINTER_OFFSET_CONST(pp, ofs) reinterpret_cast<const void *>(reinterpret_cast<const char *>(pp) + static_cast<ptrdiff_t>(ofs))
+# define MDNS_POINTER_DIFF(aa, bb)          static_cast<size_t>(reinterpret_cast<const char *>(aa) - reinterpret_cast<const char *>(bb))
 
-#define MDNS_PORT             5353
-#define MDNS_UNICAST_RESPONSE 0x8000U
-#define MDNS_CACHE_FLUSH      0x8000U
-#define MDNS_MAX_SUBSTRINGS   64
+# define MDNS_PORT             5353
+# define MDNS_UNICAST_RESPONSE 0x8000U
+# define MDNS_CACHE_FLUSH      0x8000U
+# define MDNS_MAX_SUBSTRINGS   64
+
+# define MDNS_UNUSED_ARG_(var_)  mDNS::internal_::ignore_unused_variable_(var_)
+# define MDNS_UNUSED_PARAM_(xx_) /* xx_ */
+# define MDNS_UNUSED_VAR_(var_)  MDNS_UNUSED_ARG_(var_)
+# define MAX_PER_LINE    32
+
+# if defined(__APPLE__)
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wunused-function"
+# endif // defined(__APPLE__)
+static void
+dump_memory
+    (const std::string &    where,
+     const void *           raw,
+     const size_t           size)
+{
+    auto                rawAsUint(reinterpret_cast<const uint8_t *>(raw));
+    int                 count(0);
+    char                buff[MAX_PER_LINE + 2];
+    std::ostringstream  outString;
+
+    outString << "---------- " << where << "\nSize = " << size << "\n";
+    auto    reduced(std::min(size, static_cast<size_t>(256)));
+
+    for (size_t ii(0); ii < reduced; ++ii, ++count)
+    {
+        auto    value(rawAsUint[ii]);
+
+        if (MAX_PER_LINE == count)
+        {
+            buff[count] = 0;
+            count = 0;
+            outString << "| " << buff << "\n";
+        }
+        outString << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(value) << std::dec << " ";
+        if (isprint(value))
+        {
+            buff[count] = static_cast<char>(value);
+        }
+        else
+        {
+            buff[count] = '.';
+        }
+    }
+    if (0 < count)
+    {
+        buff[count] = 0;
+        for (size_t ii(count); ii < MAX_PER_LINE; ++ii)
+        {
+            outString << "   ";
+        }
+        outString << "| " << buff << "\n";
+    }
+    outString << "---------- " << where << "\n";
+    std::cerr << outString.str();
+}
+# if defined(__APPLE__)
+#  pragma clang diagnostic pop
+# endif // defined(__APPLE__)
 
 namespace mDNS
 {
@@ -66,10 +127,6 @@ namespace mDNS
 		{
 		} /* ignore_unused_variable_ */
 	}; /* internal_ */
-
-#define MDNS_UNUSED_ARG_(var_)  mDNS::internal_::ignore_unused_variable_(var_)
-#define MDNS_UNUSED_PARAM_(xx_) /* xx_ */
-#define MDNS_UNUSED_VAR_(var_)  MDNS_UNUSED_ARG_(var_)
 
 	enum record_type_t
 	{
@@ -799,6 +856,10 @@ make_mdns_string
 	return result;
 }
 
+# if defined(__APPLE__)
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wunused-function"
+# endif // defined(__APPLE__)
 static mDNS::string_t
 make_mdns_string
     (const std::string &    inString)
@@ -810,6 +871,9 @@ make_mdns_string
     result._length = length;
     return result;
 }
+# if defined(__APPLE__)
+#  pragma clang diagnostic pop
+# endif // defined(__APPLE__)
 
 static std::string
 mdns_string_to_std_string
@@ -877,9 +941,9 @@ static int
 mDNS::socket_open_ipv4
 	(const struct sockaddr_in & saddr)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_open_ipv4 enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
     auto    sock(static_cast<int>(socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)));
 
     if (0 <= sock)
@@ -892,13 +956,13 @@ mDNS::socket_open_ipv4
     }
     else
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv4: socket() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
     }
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_open_ipv4 exit --> " << sock << "\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	return sock;
 }
 
@@ -907,9 +971,9 @@ mDNS::socket_setup_ipv4
 	(const int                  sock,
 	 const struct sockaddr_in & saddr)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_setup_ipv4 enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	unsigned char  ttl(1);
 	unsigned char  loopback(1);
 	unsigned int   reuseaddr(1);
@@ -917,35 +981,35 @@ mDNS::socket_setup_ipv4
 
 	if (0 != setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char *>(&reuseaddr), sizeof(reuseaddr)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv4 exit: setsockopt(SO_REUSEADDR) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
-#if defined(SO_REUSEPORT)
+# if defined(SO_REUSEPORT)
 	if (0 != setsockopt(sock, SOL_SOCKET, SO_REUSEPORT, reinterpret_cast<const char *>(&reuseaddr), sizeof(reuseaddr)))
     {
- #if defined(mdns_plusplus_LogActivity)
+#  if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv4 exit: setsockopt(SO_REUSEPORT) failure [" << strerror(errno) << "]\n";
- #endif /* defined(mdns_plusplus_LogActivity) */
+#  endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
-#endif /* defined(SO_REUSEPORT) */
+# endif /* defined(SO_REUSEPORT) */
 	if (0 != setsockopt(sock, IPPROTO_IP, IP_MULTICAST_TTL, reinterpret_cast<const char *>(&ttl), sizeof(ttl)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
        std::cerr << "mDNS::socket_setup_ipv4 exit: setsockopt(IP_MULTICAST_TTL) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
        return false;
 
     }
 	if (0 != setsockopt(sock, IPPROTO_IP, IP_MULTICAST_LOOP, reinterpret_cast<const char *>(&loopback), sizeof(loopback)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
        std::cerr << "mDNS::socket_setup_ipv4 exit: setsockopt(IP_MULTICAST_LOOP) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
        return false;
 
     }
@@ -954,9 +1018,9 @@ mDNS::socket_setup_ipv4
 	req.imr_interface = saddr.sin_addr;
 	if (0 != setsockopt(sock, IPPROTO_IP, IP_ADD_MEMBERSHIP, reinterpret_cast<char *>(&req), sizeof(req)))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv4 exit: setsockopt(IP_ADD_MEMBERSHIP) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
@@ -966,35 +1030,35 @@ mDNS::socket_setup_ipv4
 	if (0 != setsockopt(sock, IPPROTO_IP, IP_MULTICAST_IF, reinterpret_cast<const char *>(&sock_addr.sin_addr),
                         sizeof(sock_addr.sin_addr)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv4 exit: setsockopt(IP_MULTICAST_IF) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
-#if (! defined(_WIN32))
+# if (! defined(_WIN32))
 	sock_addr.sin_addr.s_addr = INADDR_ANY;
-#endif /* not defined(_WIN32) */
+# endif /* not defined(_WIN32) */
 	if (0 != ::bind(sock, reinterpret_cast<struct sockaddr *>(&sock_addr), sizeof(sock_addr)))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv4 exit: ::bind() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
-#if defined(_WIN32)
-	unsigned long param(1);
+# if defined(_WIN32)
+	unsigned long   param(1);
 
 	ioctlsocket(sock, FIONBIO, &param);
-#else /* not defined(_WIN32) */
-	const int flags(fcntl(sock, F_GETFL, 0));
+# else /* not defined(_WIN32) */
+	const int   flags(fcntl(sock, F_GETFL, 0));
 
 	fcntl(sock, F_SETFL, flags | O_NONBLOCK);
-#endif /* not defined(_WIN32) */
-#if defined(mdns_plusplus_LogActivity)
+# endif /* not defined(_WIN32) */
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_setup_ipv4 exit\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	return true;
 }
 
@@ -1002,9 +1066,9 @@ static int
 mDNS::socket_open_ipv6
 	(const struct sockaddr_in6 & saddr)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_open_ipv6 enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	auto    sock(static_cast<int>(socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)));
 
 	if (sock >= 0)
@@ -1017,13 +1081,13 @@ mDNS::socket_open_ipv6
 	}
     else
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6: socket() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
     }
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_open_ipv6 exit --> " << sock << "\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	return sock;
 }
 
@@ -1032,9 +1096,9 @@ mDNS::socket_setup_ipv6
 	(const int                   sock,
 	 const struct sockaddr_in6 & saddr)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_setup_ipv6 enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	int              hops(1);
 	unsigned int     loopback(1);
 	unsigned int     reuseaddr(1);
@@ -1042,35 +1106,35 @@ mDNS::socket_setup_ipv6
 
 	if (0 != setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char *>(&reuseaddr), sizeof(reuseaddr)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6 exit: setsockopt(SO_REUSEADDR) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
-#if defined(SO_REUSEPORT)
+# if defined(SO_REUSEPORT)
 	if (0 != setsockopt(sock, SOL_SOCKET, SO_REUSEPORT, reinterpret_cast<const char *>(&reuseaddr), sizeof(reuseaddr)))
     {
- #if defined(mdns_plusplus_LogActivity)
+#  if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6 exit: setsockopt(SO_REUSEPORT) failure [" << strerror(errno) << "]\n";
- #endif /* defined(mdns_plusplus_LogActivity) */
+#  endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
-#endif /* defined(SO_REUSEPORT) */
+# endif /* defined(SO_REUSEPORT) */
 	if (0 != setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, reinterpret_cast<const char *>(&hops), sizeof(hops)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6 exit: setsockopt(IPV6_MULTICAST_HOPS) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
 	if (0 != setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, reinterpret_cast<const char *>(&loopback), sizeof(loopback)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6 exit: setsockopt(IPV6_MULTICAST_LOOP) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
@@ -1080,9 +1144,9 @@ mDNS::socket_setup_ipv6
 	req.ipv6mr_multiaddr.s6_addr[15] = 0xFB;
 	if (0 != setsockopt(sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, reinterpret_cast<char *>(&req), sizeof(req)))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6 exit: setsockopt(IPV6_JOIN_GROUP) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
@@ -1093,35 +1157,35 @@ mDNS::socket_setup_ipv6
 
 	if (0 != setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_IF, reinterpret_cast<const char *>(&ifindex), sizeof(ifindex)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6 exit: setsockopt(IPV6_MULTICAST_IF) failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
-#if (! defined(_WIN32))
+# if (! defined(_WIN32))
 	sock_addr.sin6_addr = in6addr_any;
-#endif /* not defined(_WIN32) */
+# endif /* not defined(_WIN32) */
 	if (0 != ::bind(sock, reinterpret_cast<struct sockaddr *>(&sock_addr), sizeof(sock_addr)))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_setup_ipv6 exit: ::bind() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
-#if defined(_WIN32)
+# if defined(_WIN32)
 	unsigned long param(1);
 
 	ioctlsocket(sock, FIONBIO, &param);
-#else /* not defined(_WIN32) */
+# else /* not defined(_WIN32) */
 	const int flags(fcntl(sock, F_GETFL, 0));
 
 	fcntl(sock, F_SETFL, flags | O_NONBLOCK);
-#endif /* not defined(_WIN32) */
-#if defined(mdns_plusplus_LogActivity)
+# endif /* not defined(_WIN32) */
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_setup_ipv6 exit\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	return true;
 }
 
@@ -1129,14 +1193,14 @@ static void
 mDNS::socket_close
 	(const int sock)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::socket_close enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
-#if defined(_WIN32)
+# endif /* defined(mdns_plusplus_LogActivity) */
+# if defined(_WIN32)
 	closesocket(sock);
-#else /* not defined(_WIN32) */
+# else /* not defined(_WIN32) */
 	close(sock);
-#endif /* not defined(_WIN32) */
+# endif /* not defined(_WIN32) */
 }
 
 static bool
@@ -1305,12 +1369,12 @@ mDNSP::string_extract
 	 char *       str,
 	 const size_t capacity)
 {
-	size_t              cur(offset);
+	auto                cur(offset);
 	size_t              end(MDNS_INVALID_POS);
 	mDNS::string_pair_t substr;
-	char *              dst(str);
+	auto                dst(str);
 	unsigned int        counter(0);
-	size_t              remain(capacity);
+	auto                remain(capacity);
 
     do
 	{
@@ -1365,7 +1429,7 @@ mDNSP::string_table_find
 
 		}
 		size_t              offset(0);
-		mDNS::string_pair_t sub_string(mdns_get_next_substring(buffer, capacity, string_table._offset[istr]));
+		auto    sub_string(mdns_get_next_substring(buffer, capacity, string_table._offset[istr]));
 
 		if ((0 == sub_string._length) || (sub_string._length != first_length))
 		{
@@ -1378,8 +1442,7 @@ mDNSP::string_table_find
 
 		}
 		// Initial substring matches, now match all remaining substrings
-		offset += first_length + 1;
-		while (offset < total_length)
+        for (offset += first_length + 1; offset < total_length; )
 		{
 			auto    dot_pos(mDNSP::string_find(str, total_length, '.', offset));
 
@@ -1602,7 +1665,7 @@ mDNSP::string_make
             auto    pos(mDNSP::string_find(str, work_length, '.', last_pos));
             size_t  sub_length(((pos != MDNS_INVALID_POS) ? pos : work_length) - last_pos);
             size_t  total_length(work_length - last_pos);
-            size_t  ref_offset(mDNSP::string_table_find(string_table, buffer, capacity,
+            auto    ref_offset(mDNSP::string_table_find(string_table, buffer, capacity,
                                                          reinterpret_cast<char *>(const_cast<void *>(MDNS_POINTER_OFFSET_CONST(str, last_pos))),
                                                          sub_length, total_length));
 
@@ -1630,11 +1693,9 @@ mDNSP::string_make
         }
         *reinterpret_cast<unsigned char *>(data) = 0;
         return MDNS_POINTER_OFFSET(data, 1);
+
     }
-    else
-    {
-        return nullptr;
-    }
+    return nullptr;
 }
 
 static void *
@@ -1681,11 +1742,9 @@ mDNSP::string_make
         *reinterpret_cast<unsigned char *>(data) = 0;
         return MDNS_POINTER_OFFSET(data, 1);
     }
-    else
-    {
-        return nullptr;
-    }
+    return nullptr;
 }
+
 static size_t
 mdns_records_parse
 	(const int                sock,
@@ -1700,9 +1759,9 @@ mdns_records_parse
 	 mDNS::record_callback_fn callback,
 	 void *                   user_data)
 {
-#if defined(mdns_plusplus_LogActivity)
-    std::cerr << "mDNS::mdns_records_parse enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# if defined(mdns_plusplus_LogActivity)
+    std::cerr << "mdns_records_parse enter\n";
+# endif /* defined(mdns_plusplus_LogActivity) */
 	size_t  parsed(0);
 
 	for (size_t ii(0); ii < records; ++ii)
@@ -1712,9 +1771,9 @@ mdns_records_parse
 		mDNSP::string_skip(buffer, size, offset);
 		if ((offset + (sizeof(mDNS::rtype_t_) + sizeof(mDNS::rclass_t_) + sizeof(mDNS::ttl_t_) +sizeof(mDNS::leng_t_))) > size)
 		{
-#if defined(mdns_plusplus_LogActivity)
-            std::cerr << "mDNS::mdns_records_parse exit: " << parsed << "\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# if defined(mdns_plusplus_LogActivity)
+            std::cerr << "mdns_records_parse exit: " << parsed << "\n";
+# endif /* defined(mdns_plusplus_LogActivity) */
 			return parsed;
 
 		}
@@ -1741,9 +1800,9 @@ mdns_records_parse
 		}
 		offset += length;
 	}
-#if defined(mdns_plusplus_LogActivity)
-    std::cerr << "mDNS::mdns_records_parse exit: " << parsed << "\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# if defined(mdns_plusplus_LogActivity)
+    std::cerr << "mdns_records_parse exit: " << parsed << "\n";
+# endif /* defined(mdns_plusplus_LogActivity) */
 	return parsed;
 }
 
@@ -1758,9 +1817,9 @@ mdns_unicast_send
 	if (0 > sendto(sock, reinterpret_cast<const char *>(buffer), static_cast<mDNS::size_t_>(size), 0,
                    reinterpret_cast<const struct sockaddr *>(address), static_cast<socklen_t>(address_size)))
 	{
-#if defined(mdns_plusplus_LogActivity)
-        std::cerr << "mDNS::mdns_unicast_send exit: sendto() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# if defined(mdns_plusplus_LogActivity)
+        std::cerr << "mdns_unicast_send exit: sendto() failure [" << strerror(errno) << "]\n";
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
@@ -1781,9 +1840,9 @@ mdns_multicast_send
 
 	if (0 != getsockname(sock, saddr, &saddrlen))
 	{
-#if defined(mdns_plusplus_LogActivity)
-        std::cerr << "mDNS::mdns_multicast_send exit: getsockname() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# if defined(mdns_plusplus_LogActivity)
+        std::cerr << "mdns_multicast_send exit: getsockname() failure [" << strerror(errno) << "]\n";
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
@@ -1791,9 +1850,9 @@ mdns_multicast_send
 	{
 		memset(&addr6, 0, sizeof(addr6));
 		addr6.sin6_family = AF_INET6;
-#if defined(__APPLE__)
+# if defined(__APPLE__)
 		addr6.sin6_len = sizeof(addr6);
-#endif /* defined(__APPLE__) */
+# endif /* defined(__APPLE__) */
 		addr6.sin6_addr.s6_addr[0] = 0xFF;
 		addr6.sin6_addr.s6_addr[1] = 0x02;
 		addr6.sin6_addr.s6_addr[15] = 0xFB;
@@ -1805,9 +1864,9 @@ mdns_multicast_send
 	{
 		memset(&addr, 0, sizeof(addr));
 		addr.sin_family = AF_INET;
-#if defined(__APPLE__)
+# if defined(__APPLE__)
 		addr.sin_len = sizeof(addr);
-#endif /* defined(__APPLE__) */
+# endif /* defined(__APPLE__) */
 		addr.sin_addr.s_addr = htonl((static_cast<uint32_t>(224U) << 24U) | static_cast<uint32_t>(251U));
 		addr.sin_port = htons(static_cast<unsigned short>(MDNS_PORT));
 		saddr = reinterpret_cast<struct sockaddr *>(&addr);
@@ -1815,9 +1874,9 @@ mdns_multicast_send
 	}
 	if (0 > sendto(sock, reinterpret_cast<const char *>(buffer), static_cast<mDNS::size_t_>(size), 0, saddr, saddrlen))
 	{
-#if defined(mdns_plusplus_LogActivity)
-        std::cerr << "mDNS::mdns_multicast_send exit: sendto() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# if defined(mdns_plusplus_LogActivity)
+        std::cerr << "mdns_multicast_send exit: sendto() failure [" << strerror(errno) << "]\n";
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
@@ -1863,16 +1922,16 @@ mDNS::discovery_recv
 	socklen_t           addrlen(sizeof(addr));
 
 	memset(&addr, 0, sizeof(addr));
-#if defined(__APPLE__)
+# if defined(__APPLE__)
 	saddr.sa_len = sizeof(addr);
-#endif /* defined(__APPLE__) */
+# endif /* defined(__APPLE__) */
 	mDNS::ssize_t_ ret(recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0, &saddr, &addrlen));
 
 	if (0 >= ret)
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::discovery_recv exit: recvfrom() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return 0;
 
 	}
@@ -1889,9 +1948,9 @@ mDNS::discovery_recv
 	// According to RFC 6762 the query ID MUST match the sent query ID (which is 0 in our case)
 	if ((0 != query_id) || (flags != 0x8400))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::discovery_recv exit: unexpected reply\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return 0;  // Not a reply to our question
 
 	}
@@ -1912,9 +1971,9 @@ mDNS::discovery_recv
 		// Verify it's our question, _services._dns-sd._udp.local.
 		if (! mDNSP::string_equal(buffer, data_size, ofs, mdns_services_query, sizeof(mdns_services_query), verify_ofs))
 		{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
             std::cerr << "mDNS::discovery_recv exit: question mismatch\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 			return 0;
 
 		}
@@ -1925,9 +1984,9 @@ mDNS::discovery_recv
 		// Make sure we get a reply based on our PTR question for class IN
 		if ((rtype != kRecordTypePTR) || ((rclass & 0x7FFF) != kClassTypeIn))
 		{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
             std::cerr << "mDNS::discovery_recv exit: mismatched reply\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 			return 0;
 
 		}
@@ -1938,14 +1997,14 @@ mDNS::discovery_recv
 		size_t  verify_ofs(12);
 		// Verify it's an answer to our question, _services._dns-sd._udp.local.
 		auto    name_offset(ofs);
-		bool    is_answer(mDNSP::string_equal(buffer, data_size, ofs, mdns_services_query, sizeof(mdns_services_query), verify_ofs));
+		auto    is_answer(mDNSP::string_equal(buffer, data_size, ofs, mdns_services_query, sizeof(mdns_services_query), verify_ofs));
 		size_t  name_length(ofs - name_offset);
 
 		if ((ofs + (sizeof(mDNS::rtype_t_) + sizeof(mDNS::rclass_t_) + sizeof(mDNS::ttl_t_) + sizeof(mDNS::leng_t_))) > data_size)
 		{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
             std::cerr << "mDNS::discovery_recv exit: insufficient room\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 			return records;
 
 		}
@@ -1959,9 +2018,9 @@ mDNS::discovery_recv
 
 		if (static_cast<size_t>(length) > (data_size - ofs))
 		{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
             std::cerr << "mDNS::discovery_recv exit: length too great\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 			return 0;
 
 		}
@@ -1973,9 +2032,9 @@ mDNS::discovery_recv
 				(! callback(sock, saddr, addrlen, kEntryTypeAnswer, query_id, rtype, rclass, ttl, buffer, data_size, name_offset,
                             name_length, ofs, length, user_data)))
 			{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
                 std::cerr << "mDNS::discovery_recv exit: callback() failure\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 				return records;
 
 			}
@@ -2017,16 +2076,16 @@ mDNS::socket_listen
 	socklen_t           addrlen(sizeof(addr));
 
 	memset(&addr, 0, sizeof(addr));
-#if defined(__APPLE__)
+# if defined(__APPLE__)
 	saddr.sa_len = sizeof(addr);
-#endif /* defined(__APPLE__) */
+# endif /* defined(__APPLE__) */
 	mDNS::ssize_t_ ret(recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0, &saddr, &addrlen));
 
 	if (0 >= ret)
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::socket_listen exit: recvfrom() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return 0;
 
 	}
@@ -2076,9 +2135,9 @@ mDNS::socket_listen
 		// Make sure we get a question of class IN
 		if ((kClassTypeIn != class_without_flushbit) && (kClassTypeAny != class_without_flushbit))
 		{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
             std::cerr << "mDNS::socket_listen exit: wrong class for question\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 			break;
 
 		}
@@ -2092,9 +2151,9 @@ mDNS::socket_listen
 			(! callback(sock, saddr, addrlen, kEntryTypeQuestion, query_id, rtype, rclass, 0, buffer, data_size, question_offset,
                         length, question_offset, length, user_data)))
 		{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
             std::cerr << "mDNS::socket_listen exit: callback() failure\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 			break;
 
 		}
@@ -2114,9 +2173,9 @@ mDNS::query_send
 {
 	if (capacity < (17 + length))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_send exit: insufficient capacity\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return -1;
 
 	}
@@ -2170,15 +2229,19 @@ mDNS::query_send
 
 	if (! mdns_multicast_send(sock, buffer, static_cast<size_t>(tosend)))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_send exit: mdns_multicase_send() failure\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return -1;
 
 	}
 	return query_id;
 }
 
+# if defined(__APPLE__)
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wunused-function"
+# endif // defined(__APPLE__)
 static int
 mDNS::query_send
     (const int           sock,
@@ -2192,9 +2255,9 @@ mDNS::query_send
 
     if (capacity < (17 + length))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_send exit: insufficient capacity\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return -1;
 
     }
@@ -2248,14 +2311,17 @@ mDNS::query_send
 
     if (! mdns_multicast_send(sock, buffer, static_cast<size_t>(tosend)))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_send exit: mdns_multicase_send() failure\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return -1;
 
     }
     return query_id;
 }
+# if defined(__APPLE__)
+#  pragma clang diagnostic pop
+# endif // defined(__APPLE__)
 
 static size_t
 mDNS::query_recv
@@ -2271,17 +2337,17 @@ mDNS::query_recv
 	socklen_t           addrlen(sizeof(addr));
 
 	memset(&addr, 0, sizeof(addr));
-#if defined(__APPLE__)
+# if defined(__APPLE__)
 	saddr.sa_len = sizeof(addr);
-#endif /* defined(__APPLE__) */
+# endif /* defined(__APPLE__) */
 	mDNS::ssize_t_ ret(recvfrom(sock, reinterpret_cast<char *>(buffer), static_cast<mDNS::size_t_>(capacity), 0,
                                   &saddr, &addrlen));
 
 	if (0 >= ret)
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_recv exit: recvfrom() failure [" << strerror(errno) << "]\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return 0;
 
 	}
@@ -2299,17 +2365,17 @@ mDNS::query_recv
 
 	if ((only_query_id > 0) && (query_id != only_query_id))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_recv exit: wrong reply\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return 0;  // Not a reply to the wanted one-shot query
 
 	}
 	if (questions > 1)
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_recv exit: too many questions\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return 0;
 
 	}
@@ -2333,7 +2399,7 @@ mDNS::query_recv
 	}
 	size_t  total_records(0);
 	auto    offset(MDNS_POINTER_DIFF(data, buffer));
-	size_t  records(mdns_records_parse(sock, saddr, addrlen, buffer, data_size, offset, kEntryTypeAnswer, query_id, answer_rrs,
+	auto    records(mdns_records_parse(sock, saddr, addrlen, buffer, data_size, offset, kEntryTypeAnswer, query_id, answer_rrs,
                                         callback, user_data));
 
 	total_records += records;
@@ -2438,9 +2504,9 @@ mdns_answer_add_record_header
 
 	if (remain < (sizeof(record._type) + sizeof(record._rclass) + sizeof(record._ttl) + sizeof(mDNS::leng_t_)))
 	{
-#if defined(mdns_plusplus_LogActivity)
-        std::cerr << "mDNS::mdns_answer_add_record_header exit: insufficient capacity\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+#  if defined(mdns_plusplus_LogActivity)
+        std::cerr << "mdns_answer_add_record_header exit: insufficient capacity\n";
+#  endif /* defined(mdns_plusplus_LogActivity) */
 		return nullptr;
 
 	}
@@ -2473,7 +2539,7 @@ mdns_answer_add_record
 	}
 	// Pointer to length of record to be filled at end
 	auto            record_length(MDNS_POINTER_OFFSET(data, - static_cast<int>(sizeof(mDNS::leng_t_))));
-	const void *    record_data(data);
+    const auto  record_data(data);
 	size_t          remain(capacity - MDNS_POINTER_DIFF(data, buffer));
 
 	switch (record._type)
@@ -2486,9 +2552,9 @@ mdns_answer_add_record
 			if (remain <= (sizeof(record._data._srv._priority) + sizeof(record._data._srv._weight) +
 								sizeof(record._data._srv._port)))
 			{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
                 std::cerr << "mDNS::mdns_answer_add_record exit: insufficient capacity for SRV record\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 				return nullptr;
 
 			}
@@ -2501,9 +2567,9 @@ mdns_answer_add_record
 		case mDNS::kRecordTypeA:
 			if (remain < sizeof(record._data._a._addr.sin_addr.s_addr))
 			{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
                 std::cerr << "mDNS::mdns_answer_add_record exit: insufficient capacity for A record\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 				return nullptr;
 
 			}
@@ -2610,9 +2676,9 @@ mdns_answer_add_txt_record
 		remain = capacity - MDNS_POINTER_DIFF(data, buffer);
 		if ((remain <= string_length) || (string_length > 0x3FFF))
 		{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
             std::cerr << "mDNS::mdns_answer_add_txt_record exit: insufficient capacity\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 			return nullptr;
 
 		}
@@ -2676,9 +2742,9 @@ mDNS::query_answer_unicast
 {
 	if (capacity < (sizeof(header_t) + 32 + 4))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_answer_unicast exit: insufficient capacity\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
@@ -2739,6 +2805,10 @@ mDNS::query_answer_unicast
 	return mdns_unicast_send(sock, address, address_size, buffer, tosend);
 }
 
+# if defined(__APPLE__)
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wunused-function"
+# endif // defined(__APPLE__)
 static bool
 mDNS::query_answer_unicast
     (const int           sock,
@@ -2757,9 +2827,9 @@ mDNS::query_answer_unicast
 {
     if (capacity < (sizeof(header_t) + 32 + 4))
     {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::query_answer_unicast exit: insufficient capacity\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
         return false;
 
     }
@@ -2819,6 +2889,9 @@ mDNS::query_answer_unicast
 
     return mdns_unicast_send(sock, address, address_size, buffer, tosend);
 }
+# if defined(__APPLE__)
+#  pragma clang diagnostic pop
+# endif // defined(__APPLE__)
 
 static bool
 mdns_answer_multicast_rclass_ttl
@@ -2835,9 +2908,9 @@ mdns_answer_multicast_rclass_ttl
 {
     if (capacity < (sizeof(mDNS::header_t) + 32 + 4))
 	{
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::mdns_answer_multicast_rclass_ttl exit: insufficient capacity\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		return false;
 
 	}
@@ -2958,13 +3031,13 @@ mDNS::record_parse_ptr
 	 char *       strbuffer,
 	 const size_t capacity)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::record_parse_ptr enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	// PTR record is just a string
 	if ((size >= (offset + length)) && (length >= 2))
 	{
-		size_t work_offset(offset);
+		auto    work_offset(offset);
 
 		return mDNSP::string_extract(buffer, size, work_offset, strbuffer, capacity);
 
@@ -2981,9 +3054,9 @@ mDNS::record_parse_srv
 	 char *       strbuffer,
 	 const size_t capacity)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::record_parse_srv enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	record_srv_t srv;
 
 	memset(reinterpret_cast<void *>(&srv), 0, sizeof(srv));
@@ -3016,14 +3089,14 @@ mDNS::record_parse_a
 	 const size_t         length,
 	 struct sockaddr_in & addr)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::record_parse_a enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	memset(&addr, 0, sizeof(addr));
 	addr.sin_family = AF_INET;
-#if defined(__APPLE__)
+# if defined(__APPLE__)
 	addr.sin_len = sizeof(addr);
-#endif /* defined(__APPLE__) */
+# endif /* defined(__APPLE__) */
 	if ((size >= (offset + length)) && (sizeof(addr) == length))
 	{
 		memcpy(&addr.sin_addr.s_addr, MDNS_POINTER_OFFSET_CONST(buffer, offset), sizeof(addr));
@@ -3038,14 +3111,14 @@ mDNS::record_parse_aaaa
 	 const size_t          length,
 	 struct sockaddr_in6 & addr)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::record_parse_aaaa enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	memset(&addr, 0, sizeof(addr));
 	addr.sin6_family = AF_INET6;
-#if defined(__APPLE__)
+# if defined(__APPLE__)
 	addr.sin6_len = sizeof(addr);
-#endif /* defined(__APPLE__) */
+# endif /* defined(__APPLE__) */
 	if ((size >= (offset + length)) && (sizeof(addr) == length))
 	{
 		memcpy(&addr.sin6_addr, MDNS_POINTER_OFFSET_CONST(buffer, offset), sizeof(addr));
@@ -3061,9 +3134,9 @@ mDNS::record_parse_txt
 	 record_txt_t * records,
 	 const size_t   capacity)
 {
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
     std::cerr << "mDNS::record_parse_txt enter\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 	auto    work_offset(offset);
 	size_t  parsed(0);
 	size_t  end(work_offset + length);
@@ -3110,15 +3183,17 @@ mDNS::record_parse_txt
 			records[parsed]._key = make_mdns_string(strdata, sublength);
 			records[parsed]._value = make_mdns_string("");
 		}
-#if defined(mdns_plusplus_LogActivity)
+# if defined(mdns_plusplus_LogActivity)
         std::cerr << "mDNS::record_parse_txt key = '" << mdns_string_to_std_string(records[parsed]._key) <<
                         "', value = '" << mdns_string_to_std_string(records[parsed]._value) << "'\n";
-#endif /* defined(mdns_plusplus_LogActivity) */
+# endif /* defined(mdns_plusplus_LogActivity) */
 		++parsed;
 	}
 	return parsed;
 }
 
-#if defined(_WIN32)
- #undef strncasecmp
-#endif /* defined(_WIN32) */
+# if defined(_WIN32)
+#  undef strncasecmp
+# endif /* defined(_WIN32) */
+
+#endif // not defined(mdns_hpp_)

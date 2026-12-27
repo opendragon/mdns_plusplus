@@ -217,8 +217,8 @@ query_callback
 
 		case mDNS::kRecordTypeTXT:
 			{
-				size_t parsed(mDNS::record_parse_txt(data, size, record_offset, record_length, txtbuffer,
-                                                       sizeof(txtbuffer) / sizeof(*txtbuffer)));
+				auto    parsed(mDNS::record_parse_txt(data, size, record_offset, record_length, txtbuffer,
+                                                      sizeof(txtbuffer) / sizeof(*txtbuffer)));
 
 				for (size_t itxt(0); itxt < parsed; ++itxt)
 				{
