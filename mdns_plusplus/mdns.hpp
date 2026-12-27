@@ -77,7 +77,11 @@ dump_memory
     char                buff[MAX_PER_LINE + 2];
     std::ostringstream  outString;
 
-    outString << "---------- " << where << "\nSize = " << size << "\n";
+    outString << "\n---------- " << where << "\nSize = " << size << " (0x" << std::hex << size << std::dec << ")\n";
+    if (0 < size)
+    {
+        outString << "0x0000 | ";
+    }
     auto    reduced(std::min(size, static_cast<size_t>(256)));
 
     for (size_t ii(0); ii < reduced; ++ii, ++count)
@@ -88,7 +92,7 @@ dump_memory
         {
             buff[count] = 0;
             count = 0;
-            outString << "| " << buff << "\n";
+            outString << "| " << buff << "\n0x" << std::hex << std::setw(4) << std::setfill('0') << ii << " | " << std::dec;
         }
         outString << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(value) << std::dec << " ";
         if (isprint(value))
