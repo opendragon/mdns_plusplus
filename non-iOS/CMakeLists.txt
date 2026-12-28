@@ -128,7 +128,8 @@ configure_file("${mdns_plusplus_SOURCE_DIR}/mdns_plusplusConfig.h.in" "${mdns_pl
 set(TARGET mdns_example)
 
 add_executable(${TARGET}
-            ${mdns_plusplus_SOURCE_DIR}/mdns.cpp)
+                ${mdns_plusplus_SOURCE_DIR}/mdns.cpp
+                ${mdns_plusplus_SOURCE_DIR}/mdns_example.cpp)
 
 target_include_directories(${TARGET} PUBLIC
                             $<BUILD_INTERFACE:${mdns_plusplus_SOURCE_DIR}> # for headers when building
@@ -139,6 +140,7 @@ install(TARGETS ${TARGET}
         EXPORT ${PROJECT_NAME})
 
 install(FILES
+        ${mdns_plusplus_SOURCE_DIR}/mdns.cpp
         ${mdns_plusplus_SOURCE_DIR}/mdns.hpp
         ${mdns_plusplus_SOURCE_DIR}/mdns_plusplusConfig.h
         DESTINATION ${INCLUDE_DEST}

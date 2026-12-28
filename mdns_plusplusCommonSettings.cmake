@@ -37,8 +37,8 @@
 #--------------------------------------------------------------------------------------------------
 
 set(mdns_plusplus_VERSION_MAJOR 1)
-set(mdns_plusplus_VERSION_MINOR 0)
-set(mdns_plusplus_VERSION_PATCH 3)
+set(mdns_plusplus_VERSION_MINOR 1)
+set(mdns_plusplus_VERSION_PATCH 0)
 set(mdns_plusplus_VERSION "${mdns_plusplus_VERSION_MAJOR}.${mdns_plusplus_VERSION_MINOR}.${mdns_plusplus_VERSION_PATCH}")
 set(mdns_plusplus_COMPANY "OpenDragon")
 
