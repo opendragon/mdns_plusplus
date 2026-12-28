@@ -16,10 +16,8 @@
 
 #define MAX_PER_LINE    32
 
-#if defined(__APPLE__)
-# pragma clang diagnostic push
-# pragma clang diagnostic ignored "-Wunused-function"
-#endif // defined(__APPLE__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-function"
 static void
 mdns_dump_memory
     (const std::string &    where,
@@ -70,9 +68,7 @@ mdns_dump_memory
     outString << "---------- " << where << "\n";
     std::cerr << outString.str();
 }
-#if defined(__APPLE__)
-# pragma clang diagnostic pop
-#endif // defined(__APPLE__)
+#pragma clang diagnostic pop
 
 mDNS::mdns_record_data::mdns_record_data
     (void)
